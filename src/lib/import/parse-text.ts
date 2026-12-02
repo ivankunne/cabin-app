@@ -126,16 +126,17 @@ type Section = { heading: string | null; lines: string[] };
 type Heading = { text: string; strong: boolean };
 
 /**
- * Explicit headings ("# Peis", "Peis:") are strong: they group everything
- * until the next heading. A short title-like line is weak: it names just the
- * paragraph that follows it.
+ * Markdown headings ("# Peis") are strong: they group everything until the
+ * next heading. "Peis:" lines and short title-like lines are weak: they name
+ * just the paragraph that follows, so a later, unrelated paragraph is never
+ * swallowed (e.g. into a private note).
  */
 function headingOf(line: string, next: string | undefined): Heading | null {
   const md = line.match(/^#{1,6}\s+(.+)$/);
   if (md) return { text: md[1].trim(), strong: true };
   if (/^[-•*]\s|^\d+[.)]\s/.test(line)) return null;
   const colon = line.match(/^([^:]{2,50}):$/);
-  if (colon) return { text: colon[1].trim(), strong: true };
+  if (colon) return { text: colon[1].trim(), strong: false };
   const looksLikeTitle =
     line.length <= 50 &&
     !line.includes(":") &&

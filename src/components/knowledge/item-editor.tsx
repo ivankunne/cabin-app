@@ -198,7 +198,7 @@ function EditorForm({
     >
       <SheetHeader className="border-b border-border-subtle px-6 py-5">
         <SheetTitle className="font-display-tight text-2xl font-normal">
-          {isSuggestion ? "Se over forslaget" : item ? "Rediger" : "Nytt punkt"}
+          {isSuggestion ? "Se over forslaget" : item?.id ? "Rediger" : "Nytt punkt"}
         </SheetTitle>
         <SheetDescription>
           {isSuggestion
@@ -243,7 +243,7 @@ function EditorForm({
               onChange={(e) => set("title", e.target.value)}
               aria-invalid={Boolean(errors.title)}
               aria-describedby={describedBy(`${uid}-title`, { error: errors.title })}
-              autoFocus={!item}
+              autoFocus={!item?.id}
             />
           </Field>
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Enums } from "@/lib/supabase/database.types";
@@ -14,6 +15,9 @@ export type SessionUser = { id: string; email: string | null };
 
 /** Verified user (JWT validated via getClaims) or null. Deduped per request. */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  // Session validation reads the clock (token expiry), so it must run at
+  // request time — never during prerendering or prefetch rendering.
+  await connection();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims?.sub) return null;

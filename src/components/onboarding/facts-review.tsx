@@ -59,7 +59,7 @@ export function FactsReview({
   return (
     <section aria-labelledby="facts-heading" className="rounded-lg border border-border bg-surface p-5 shadow-xs">
       <h2 id="facts-heading" className="font-medium text-fg">
-        Assistenten fant også disse opplysningene
+        Vi fant også disse opplysningene i teksten
       </h2>
       <p className="mt-1 text-sm text-fg-muted">Huk av for det du vil bruke. Du kan endre alt senere under Detaljer.</p>
       <ul className="mt-4 divide-y divide-border-subtle">

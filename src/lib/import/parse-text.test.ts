@@ -76,6 +76,14 @@ describe("parseGuideText", () => {
     expect(byTitle("Badstue")!.body).toBe("Badstuen tar ca. 45 minutter å varme opp. Bryteren sitter bak døra.");
   });
 
+  it("never lets a heading swallow an unrelated later paragraph", () => {
+    const parsed = parseGuideText("Til vaskehjelpen:\nSkift sengetøy.\n\nVarmepumpa styres fra stua.");
+    expect(parsed.items).toEqual([
+      expect.objectContaining({ title: "Til vaskehjelpen", body: "Skift sengetøy.", visibility: "private" }),
+      expect.objectContaining({ title: "Oppvarming", category: "home", visibility: "guest" }),
+    ]);
+  });
+
   it("supports markdown headings and bullet lists", () => {
     const parsed = parseGuideText("# Peis\n- Åpne spjeldet\n- Tenn med never\n\n# Parkering\nTo plasser ved bommen.");
     expect(parsed.items).toEqual([
