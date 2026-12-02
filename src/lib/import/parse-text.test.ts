@@ -70,6 +70,7 @@ describe("parseGuideText", () => {
     const titles = items.map((i) => i.title);
     expect(titles.some((t) => /Velkommen|Hilsen/.test(t))).toBe(false);
     expect(items.some((i) => i.body.startsWith("Wifi:"))).toBe(false);
+    expect(items.some((i) => i.body.includes("kari@example.no"))).toBe(false);
   });
 
   it("keeps the host's own words", () => {

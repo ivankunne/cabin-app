@@ -218,11 +218,12 @@ function fallbackTitle(body: string): string {
   return words.replace(/[.,;:!?]+$/, "");
 }
 
-/** Lines that only restate facts we extract separately (Wi-Fi, times). */
+/** Lines that only restate facts we extract separately (Wi-Fi, times, contact). */
+const FACT_LINE =
+  /wi-?fi|passord|password|nettverk|network|innsjekk|utsjekk|check-?(in|out)|\+\d{2}\s?\d|[\w.+-]+@[\w-]+\.[a-z]/i;
+
 function isFactOnly(body: string): boolean {
-  const meaningful = body
-    .split("\n")
-    .filter((l) => l.trim() && !/wi-?fi|passord|password|nettverk|network|innsjekk|utsjekk|check-?(in|out)/i.test(l));
+  const meaningful = body.split("\n").filter((l) => l.trim() && !FACT_LINE.test(l));
   return meaningful.length === 0;
 }
 
