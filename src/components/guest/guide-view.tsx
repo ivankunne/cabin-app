@@ -4,7 +4,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { AMENITIES, isAmenity } from "@/lib/domain/amenities";
 import { brand } from "@/lib/brand";
 import { CATEGORY_META, GUEST_CATEGORY_ORDER, LOCAL_KINDS, type LocalKind } from "@/lib/domain/categories";
-import type { GuestGuide, GuideItem } from "@/lib/domain/guide";
+import { displayItem, type GuestGuide, type GuideItem } from "@/lib/domain/guide";
 import { guestDictionary } from "@/lib/i18n/guest-dictionary";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { photoUrl } from "@/lib/storage";
@@ -31,6 +31,13 @@ export function GuideView({
   const { property, photos, items } = guide;
   const [cover, ...gallery] = photos;
   const contentLang = property.contentLanguage;
+  const show = (item: GuideItem) => displayItem(item, locale, contentLang);
+  const tTagline = locale !== contentLang ? property.translation?.tagline : null;
+  const tWelcome = locale !== contentLang ? property.translation?.welcomeMessage : null;
+  const tagline = tTagline ?? property.tagline;
+  const welcomeMessage = tWelcome ?? property.welcomeMessage;
+  const textLang = (translated: unknown) => (translated ? locale : contentLang);
+  const anyTranslated = Boolean(tTagline || tWelcome) || items.some((i) => show(i).translated);
   const featured = items.filter((i) => i.featured);
   const sections = GUEST_CATEGORY_ORDER.map((category) => ({
     category,
@@ -76,15 +83,15 @@ export function GuideView({
               {property.name}
             </h1>
             {meta.length > 0 && <p className="mt-3 text-md text-fg-muted">{meta.join(" · ")}</p>}
-            {property.tagline && (
-              <p className="mt-2 text-lg text-fg" lang={contentLang}>
-                {property.tagline}
+            {tagline && (
+              <p className="mt-2 text-lg text-fg" lang={textLang(tTagline)}>
+                {tagline}
               </p>
             )}
-            {property.welcomeMessage && (
-              <figure className="mt-8 border-l-2 border-accent pl-5" lang={contentLang}>
+            {welcomeMessage && (
+              <figure className="mt-8 border-l-2 border-accent pl-5" lang={textLang(tWelcome)}>
                 <blockquote className="font-display-tight text-xl text-fg italic">
-                  <RichText text={property.welcomeMessage} className="text-xl" />
+                  <RichText text={welcomeMessage} className="text-xl" />
                 </blockquote>
                 {property.hostName && <figcaption className="mt-3 text-sm text-fg-muted">— {property.hostName}</figcaption>}
               </figure>
@@ -110,9 +117,11 @@ export function GuideView({
                   id={item.id}
                   className="group col-span-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 transition-fast transition-colors hover:border-brand sm:col-span-1"
                 >
-                  <span className="min-w-0" lang={contentLang}>
+                  <span className="min-w-0">
                     <span className="block text-xs text-fg-subtle">{CATEGORY_META[item.category].guestLabel[locale]}</span>
-                    <span className="block truncate font-medium text-fg">{item.title}</span>
+                    <span className="block truncate font-medium text-fg" lang={show(item).lang}>
+                      {show(item).title}
+                    </span>
                   </span>
                   <ArrowUpRight className="size-4 shrink-0 text-fg-subtle group-hover:text-brand" aria-hidden="true" />
                 </ItemLink>
@@ -169,13 +178,23 @@ export function GuideView({
               <h2 id={`${category}-title`} className="font-display-tight border-b border-fg pb-2 text-2xl text-fg">
                 {CATEGORY_META[category].guestLabel[locale]}
               </h2>
-              <div lang={contentLang}>
-                {sectionItems.map((item) => (
-                  <TrackedItem key={item.id} id={item.id} title={item.title} defaultOpen={sectionItems.length === 1}>
-                    {category === "local" && <LocalMeta item={item} locale={locale} />}
-                    {item.body && <RichText text={item.body} />}
-                  </TrackedItem>
-                ))}
+              <div>
+                {sectionItems.map((item) => {
+                  const shown = show(item);
+                  return (
+                    <TrackedItem
+                      key={item.id}
+                      id={item.id}
+                      title={shown.title}
+                      trackAs={item.title}
+                      lang={shown.lang}
+                      defaultOpen={sectionItems.length === 1}
+                    >
+                      {category === "local" && <LocalMeta item={item} locale={locale} />}
+                      {shown.body && <RichText text={shown.body} />}
+                    </TrackedItem>
+                  );
+                })}
               </div>
               {category === "about" && amenities.length > 0 && (
                 <div className="mt-6">
@@ -217,6 +236,7 @@ export function GuideView({
           </section>
 
           <footer className="mt-12 grid gap-6 border-t border-border-subtle pt-8 text-sm text-fg-subtle">
+            {anyTranslated && <p>{t.translatedNotice}</p>}
             <p>{t.emergency}</p>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="inline-flex items-center gap-1.5">
@@ -231,7 +251,7 @@ export function GuideView({
       </div>
 
       <Assistant
-        items={items.map((i) => ({ id: i.id, title: i.title }))}
+        items={items.map((i) => ({ id: i.id, title: show(i).title }))}
         hostPhone={property.hostPhone}
         suggestions={t.suggestions}
       />

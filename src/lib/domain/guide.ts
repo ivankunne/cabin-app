@@ -24,6 +24,10 @@ export const guestGuideSchema = z.object({
     contentLanguage: z.string(),
     status: z.string(),
     updatedAt: z.string(),
+    translation: z
+      .object({ tagline: z.string().nullable(), welcomeMessage: z.string().nullable() })
+      .nullable()
+      .optional(),
   }),
   photos: z.array(
     z.object({
@@ -42,6 +46,7 @@ export const guestGuideSchema = z.object({
       body: z.string(),
       details: z.record(z.string(), z.unknown()),
       featured: z.boolean(),
+      translation: z.object({ title: z.string(), body: z.string() }).nullable().optional(),
     }),
   ),
 });
@@ -58,3 +63,11 @@ export const guideTags = (property: { id: string; slug: string }) => [
   `guide:${property.slug}`,
   `guide-id:${property.id}`,
 ];
+
+/** What a guest reads for one item: translated when available, with its language. */
+export function displayItem(item: GuideItem, locale: string, contentLanguage: string) {
+  const t = locale !== contentLanguage ? item.translation : null;
+  return t
+    ? { title: t.title, body: t.body, lang: locale, translated: true }
+    : { title: item.title, body: item.body, lang: contentLanguage, translated: false };
+}

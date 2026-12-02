@@ -7,11 +7,16 @@ import { useGuest } from "./guest-context";
 export function TrackedItem({
   id,
   title,
+  trackAs,
+  lang,
   defaultOpen,
   children,
 }: {
   id: string;
   title: string;
+  /** Stable name for insights (the host's original title), whatever language is shown. */
+  trackAs?: string;
+  lang?: string;
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
@@ -19,10 +24,11 @@ export function TrackedItem({
   return (
     <details
       id={`item-${id}`}
+      lang={lang}
       open={defaultOpen}
       className="group scroll-mt-20 border-b border-border-subtle last:border-b-0"
       onToggle={(e) => {
-        if ((e.currentTarget as HTMLDetailsElement).open) track("open_section", title);
+        if ((e.currentTarget as HTMLDetailsElement).open) track("open_section", trackAs ?? title);
       }}
     >
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium text-fg [&::-webkit-details-marker]:hidden">

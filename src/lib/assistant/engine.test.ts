@@ -101,6 +101,22 @@ describe("answerFromGuide", () => {
     expect(ask("Thanks", "en").status).toBe("refused");
   });
 
+  it("answers English questions with the English translation when one exists", () => {
+    const translated: GuestGuide = {
+      ...guide,
+      items: guide.items.map((i) =>
+        i.id === "sauna"
+          ? { ...i, translation: { title: "Sauna", body: "1. Turn on the switch behind the door\n2. Wait about 45 minutes" } }
+          : i,
+      ),
+    };
+    const en = answerFromGuide(translated, "How long does the sauna take to heat up?", "en");
+    expect(en.sourceIds[0]).toBe("sauna");
+    expect(en.answer).toContain("Turn on the switch");
+    // Norwegian guests still get the host's original words.
+    expect(answerFromGuide(translated, "Hvordan fungerer badstuen?", "nb").answer).toContain("Slå på bryteren");
+  });
+
   it("only knows what it is given — no private notes exist in its input", () => {
     const result = ask("Hva er koden til boden for vaskebyrået?");
     expect(result.answer).not.toMatch(/4471|Rent AS/);

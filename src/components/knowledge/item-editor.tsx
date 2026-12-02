@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { Eye, EyeOff, Languages, Loader2, Lock } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { describedBy, Field } from "@/components/form/field";
@@ -43,6 +43,7 @@ export type EditableItem = {
   details: { kind?: string; url?: string | null; address?: string | null } | null;
   source?: "host" | "ai" | "import";
   source_excerpt?: string | null;
+  translation?: { title: string; body: string; origin: "machine" | "host"; stale: boolean } | null;
 };
 
 type FormState = {
@@ -76,6 +77,7 @@ export function ItemEditor({
   defaultCategory = "home",
   open,
   onOpenChange,
+  translationEnabled = false,
 }: {
   propertyId: string;
   /** null = create new. */
@@ -83,6 +85,8 @@ export function ItemEditor({
   defaultCategory?: KnowledgeCategory;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Whether automatic (DeepL) translation is configured. */
+  translationEnabled?: boolean;
 }) {
   // Every close path (X, Escape, overlay, Cancel) is guarded against losing edits.
   const dirtyRef = useRef(false);
@@ -108,6 +112,7 @@ export function ItemEditor({
               item={item}
               defaultCategory={defaultCategory}
               dirtyRef={dirtyRef}
+              translationEnabled={translationEnabled}
               onCancel={requestClose}
               onSaved={forceClose}
             />
@@ -135,6 +140,7 @@ function EditorForm({
   item,
   defaultCategory,
   dirtyRef,
+  translationEnabled,
   onCancel,
   onSaved,
 }: {
@@ -142,6 +148,7 @@ function EditorForm({
   item: EditableItem | null;
   defaultCategory: KnowledgeCategory;
   dirtyRef: React.RefObject<boolean>;
+  translationEnabled: boolean;
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -151,8 +158,11 @@ function EditorForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const initialEnglish = { title: item?.translation?.title ?? "", body: item?.translation?.body ?? "" };
+  const [english, setEnglish] = useState(initialEnglish);
+  const englishTouched = english.title !== initialEnglish.title || english.body !== initialEnglish.body;
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial) || englishTouched;
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty, dirtyRef]);
@@ -165,7 +175,8 @@ function EditorForm({
   const save = (status: "draft" | "published") =>
     startTransition(async () => {
       setMessage(null);
-      const result = await saveKnowledgeItem({
+      const result = await saveKnowledgeItem(
+        {
         id: item?.id,
         propertyId,
         category: form.category,
@@ -176,7 +187,10 @@ function EditorForm({
         isFeatured: form.isFeatured,
         details:
           form.category === "local" ? { kind: form.localKind, url: form.url, address: form.address } : {},
-      });
+        },
+        // Only send English when the host wrote or corrected it themselves.
+        englishTouched && english.title.trim() ? english : undefined,
+      );
       if (!result.ok) {
         setErrors(result.fieldErrors ?? {});
         setMessage(result.message);
@@ -340,6 +354,46 @@ function EditorForm({
             </fieldset>
           )}
 
+          {!isSuggestion && !isPrivateArea && form.visibility === "guest" && (
+            <details className="group rounded-md border border-border-subtle" open={Boolean(item?.translation?.stale)}>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2 font-medium text-fg">
+                  <Languages className="size-4 text-brand" aria-hidden="true" /> Engelsk versjon
+                </span>
+                <span className="text-xs text-fg-subtle">
+                  {englishStatus(item?.translation ?? null, translationEnabled, form.title !== initial.title || form.body !== initial.body)}
+                </span>
+              </summary>
+              <div className="grid gap-4 border-t border-border-subtle px-4 py-4">
+                <p className="text-sm text-fg-subtle">
+                  Vises for gjester med engelsk språk, og brukes når de spør på engelsk.
+                  {translationEnabled
+                    ? " Lages automatisk når du lagrer – rett gjerne opp her."
+                    : " Automatisk oversettelse er ikke aktivert, men du kan skrive den selv."}
+                </p>
+                <Field id={`${uid}-en-title`} label="Tittel (engelsk)">
+                  <Input
+                    id={`${uid}-en-title`}
+                    value={english.title}
+                    maxLength={300}
+                    lang="en"
+                    onChange={(e) => setEnglish((prev) => ({ ...prev, title: e.target.value }))}
+                  />
+                </Field>
+                <Field id={`${uid}-en-body`} label="Forklaring (engelsk)">
+                  <Textarea
+                    id={`${uid}-en-body`}
+                    value={english.body}
+                    rows={6}
+                    maxLength={16000}
+                    lang="en"
+                    onChange={(e) => setEnglish((prev) => ({ ...prev, body: e.target.value }))}
+                  />
+                </Field>
+              </div>
+            </details>
+          )}
+
           {!isPrivateArea && form.visibility === "guest" && (
             <label className="flex items-start gap-2.5 text-sm">
               <Checkbox
@@ -375,4 +429,15 @@ function EditorForm({
 
     </form>
   );
+}
+
+function englishStatus(
+  translation: EditableItem["translation"],
+  enabled: boolean,
+  norwegianChanged: boolean,
+): string {
+  if (norwegianChanged && enabled) return "Oppdateres når du lagrer";
+  if (!translation) return enabled ? "Lages når du lagrer" : "Ikke oversatt";
+  if (translation.stale) return enabled ? "Utdatert – oppdateres når du lagrer" : "Utdatert";
+  return translation.origin === "host" ? "Skrevet av deg" : "Oversatt automatisk";
 }

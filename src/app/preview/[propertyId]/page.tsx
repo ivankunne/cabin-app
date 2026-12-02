@@ -24,7 +24,7 @@ export default function PreviewPage({ params, searchParams }: Props) {
 async function Preview({ params, searchParams }: Props) {
   const [{ propertyId }, query] = await Promise.all([params, searchParams]);
   const lang = typeof query.lang === "string" && isGuestLocale(query.lang) ? query.lang : "nb";
-  const guide = await getGuidePreview(propertyId);
+  const guide = await getGuidePreview(propertyId, lang);
   if (!guide) notFound();
   return (
     <>

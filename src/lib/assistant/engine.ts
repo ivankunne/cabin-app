@@ -1,4 +1,4 @@
-import type { GuestGuide } from "@/lib/domain/guide";
+import { displayItem, type GuestGuide } from "@/lib/domain/guide";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { type Concept, CONCEPT_CATEGORIES, conceptsOf } from "./concepts";
 import { normalize, tokenize } from "./text";
@@ -63,21 +63,28 @@ type IndexedItem = {
   length: number;
 };
 
-function indexGuide(guide: GuestGuide): { items: IndexedItem[]; df: Map<string, number> } {
+/**
+ * Indexes each item in both its original language and its translation, so a
+ * question in either language finds it; `title`/`body` hold the version the
+ * guest should read.
+ */
+function indexGuide(guide: GuestGuide, locale: GuestLocale): { items: IndexedItem[]; df: Map<string, number> } {
   const df = new Map<string, number>();
   const items = guide.items.map((item) => {
-    const titleTokenList = tokenize(item.title);
+    const shown = displayItem(item, locale, guide.property.contentLanguage);
+    const translation = item.translation;
+    const titleTokenList = tokenize(`${item.title} ${translation?.title ?? ""}`);
     const detailsText = Object.values(item.details ?? {})
       .filter((v) => typeof v === "string")
       .join(" ");
-    const bodyTokenList = tokenize(`${item.body} ${detailsText}`);
+    const bodyTokenList = tokenize(`${item.body} ${translation?.body ?? ""} ${detailsText}`);
     const bodyTokens = new Map<string, number>();
     for (const t of bodyTokenList) bodyTokens.set(t, (bodyTokens.get(t) ?? 0) + 1);
     for (const t of new Set([...titleTokenList, ...bodyTokenList])) df.set(t, (df.get(t) ?? 0) + 1);
     return {
       id: item.id,
-      title: item.title,
-      body: item.body,
+      title: shown.title,
+      body: shown.body,
       category: item.category,
       titleTokens: new Set(titleTokenList),
       bodyTokens,
@@ -142,7 +149,7 @@ export function answerFromGuide(guide: GuestGuide, question: string, locale: Gue
   if (concepts.has("contact") && (p.hostPhone || p.hostEmail)) facts.push(t.contact(p.hostName, p.hostPhone, p.hostEmail));
   if (concepts.has("address") && p.address) facts.push(t.address(p.address));
 
-  const { items, df } = indexGuide(guide);
+  const { items, df } = indexGuide(guide, locale);
   const ranked = items
     .map((item) => ({ item, score: scoreItem(item, queryTokens, concepts, df, items.length) }))
     .filter((r) => r.score >= MIN_SCORE)

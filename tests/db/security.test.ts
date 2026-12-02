@@ -237,3 +237,56 @@ describe("API role privileges", () => {
     expect(title).toBe("Peis");
   });
 });
+
+describe("translations", () => {
+  it("serves only current translations of guest-visible items, and never private ones", async () => {
+    const { rows: items } = await db.query<{ id: string; title: string; visibility: string; status: string }>(
+      `select id, title, visibility, status from public.knowledge_items where property_id = $1`,
+      [alicePropertyId],
+    );
+    const sauna = items.find((i) => i.title === "Badstue")!;
+    const secret = items.find((i) => i.visibility === "private" && i.title === "Nøkkel til bod")!;
+
+    await asUser(db, alice.userId, async (tx) => {
+      for (const item of [sauna, secret]) {
+        await tx.query(
+          `insert into public.knowledge_translations (item_id, locale, title, body, source_hash)
+           select id, 'en', 'EN ' || title, 'english body', public.knowledge_source_hash(title, body)
+           from public.knowledge_items where id = $1`,
+          [item.id],
+        );
+      }
+      const guide = async () => {
+        const { rows } = await tx.query<{ g: { items: { title: string; translation: { title: string } | null }[] } }>(
+          `select public.get_guest_guide('fjellro-abc12', false, 'en') as g`,
+        );
+        return rows[0].g.items;
+      };
+
+      const before = await guide();
+      expect(before).toHaveLength(1);
+      expect(before[0].translation?.title).toBe("EN Badstue");
+      expect(JSON.stringify(before)).not.toContain("Nøkkel til bod");
+
+      // The host edits the Norwegian text: the translation is now stale and hidden.
+      await tx.query(`update public.knowledge_items set body = 'ny tekst' where id = $1`, [sauna.id]);
+      const after = await guide();
+      expect(after[0].translation).toBeNull();
+    });
+  });
+
+  it("does not let other organisations write translations for someone else's item", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.knowledge_items where property_id = $1 limit 1`,
+      [alicePropertyId],
+    );
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(
+          `insert into public.knowledge_translations (item_id, locale, title, source_hash) values ($1, 'en', 'x', 'x')`,
+          [rows[0].id],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});

@@ -27,8 +27,9 @@ npm run dev
 | `AI_MODEL_ASSISTANT`, `AI_MODEL_EXTRACTION` | Optional model overrides (`provider/model`) |
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin for share links and QR codes |
 | `RATE_LIMIT_SALT` | Any random string; used to hash guest IPs for rate limiting |
+| `DEEPL_API_KEY` | DeepL API key (free tier is fine). Translates host content to English on save |
 
-Without AI keys the app still works; AI import and the guest assistant are hidden.
+The guest assistant is built in (no AI service). Without a DeepL key, guests simply see the original Norwegian text.
 
 ### Database
 
@@ -77,6 +78,10 @@ tests/db            migration + RLS tests on real Postgres (PGlite)
 - Guests read only through `get_guest_guide(slug)`, which returns published, guest-visible data. The assistant's context is built from that same function, so private notes can never reach the model — prompt injection has nothing to leak.
 - Guest writes (questions, feedback, events) go through server routes with validation and rate limiting; IPs are only stored as salted hashes.
 - Guide URLs carry a random suffix (unguessable) and are `noindex`.
+
+### Translation
+
+Host content is translated to English **once, when it is saved** (DeepL), and stored in `knowledge_translations` / `property_translations` with a hash of the source text. The guide function only serves translations whose hash matches the current text, so guests never see an outdated translation. Hosts can correct the English in the editor. Guest questions are never sent to the translator.
 
 ### Caching
 

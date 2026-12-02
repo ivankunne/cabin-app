@@ -30,7 +30,7 @@ export default function GuestGuidePage({ params }: Props) {
 async function Guide({ params }: Pick<Props, "params">) {
   const { slug, lang } = await params;
   if (!isGuestLocale(lang)) notFound();
-  const guide = await getPublishedGuide(slug);
+  const guide = await getPublishedGuide(slug, lang);
   if (!guide) notFound();
   return <GuideView guide={guide} locale={lang} />;
 }

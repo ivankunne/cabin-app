@@ -24,10 +24,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
   let guide: GuestGuide | null;
   if (preview) {
     const supabase = await createClient();
-    const { data } = await supabase.rpc("get_guest_guide", { p_slug: slug, p_preview: true });
+    const { data } = await supabase.rpc("get_guest_guide", { p_slug: slug, p_preview: true, p_locale: locale });
     guide = parseGuide(data);
   } else {
-    guide = await getPublishedGuide(slug);
+    guide = await getPublishedGuide(slug, locale);
   }
   if (!guide) return jsonError(404, "not_found");
 

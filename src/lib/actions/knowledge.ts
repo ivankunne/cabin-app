@@ -8,6 +8,8 @@ import { guideTags } from "@/lib/domain/guide";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
+import { translationEnabled } from "@/lib/translation/deepl";
+import { saveHostTranslation, syncItemTranslations } from "@/lib/translation/service";
 import { knowledgeItemSchema } from "@/lib/validation/knowledge";
 
 const GENERIC_ERROR = "Noe gikk galt. Prøv igjen om litt.";
@@ -18,9 +20,21 @@ async function invalidateForProperty(propertyId: string) {
   if (data) for (const tag of guideTags(data)) updateTag(tag);
 }
 
-/** Create or update a knowledge item. */
-export async function saveKnowledgeItem(input: unknown): Promise<ActionResult<{ id: string }>> {
+const hostTranslationSchema = z
+  .object({ title: z.string().trim().max(300), body: z.string().trim().max(16000) })
+  .nullable()
+  .optional();
+
+/**
+ * Create or update a knowledge item. Its English version is refreshed too:
+ * the host's own translation if they edited it, otherwise a machine one.
+ */
+export async function saveKnowledgeItem(
+  input: unknown,
+  translationInput?: unknown,
+): Promise<ActionResult<{ id: string }>> {
   const { user } = await requireMembership();
+  const hostTranslation = hostTranslationSchema.safeParse(translationInput);
   const parsed = knowledgeItemSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, message: "Sjekk feltene som er markert.", fieldErrors: fieldErrors(parsed.error) };
@@ -80,6 +94,13 @@ export async function saveKnowledgeItem(input: unknown): Promise<ActionResult<{ 
     id = data.id;
   }
 
+  const saved = { id: id!, title: v.title, body: v.body, status: v.status, visibility: v.visibility, category: v.category };
+  if (hostTranslation.success && hostTranslation.data?.title) {
+    await saveHostTranslation(supabase, saved, hostTranslation.data);
+  } else {
+    await syncItemTranslations(supabase, v.propertyId, [saved]);
+  }
+
   await invalidateForProperty(v.propertyId);
   refresh();
   return { ok: true, data: { id: id! } };
@@ -120,11 +141,12 @@ export async function acceptSuggestions(
     .eq("property_id", parsed.data.propertyId)
     .eq("status", "suggested")
     .in("id", parsed.data.itemIds)
-    .select("id");
+    .select("id, title, body, status, visibility, category");
   if (error) {
     console.error("acceptSuggestions failed", error);
     return { ok: false, message: GENERIC_ERROR };
   }
+  await syncItemTranslations(supabase, parsed.data.propertyId, data);
   await invalidateForProperty(parsed.data.propertyId);
   refresh();
   return { ok: true, data: { accepted: data.length } };
@@ -175,4 +197,22 @@ export async function reorderKnowledge(
   await invalidateForProperty(parsed.data.propertyId);
   refresh();
   return { ok: true };
+}
+
+/** Translate every guest-visible item whose English version is missing or outdated. */
+export async function translateMissing(propertyId: string): Promise<ActionResult<{ translated: number }>> {
+  await requireMembership();
+  if (!uuid.safeParse(propertyId).success) return { ok: false, message: GENERIC_ERROR };
+  if (!translationEnabled()) return { ok: false, message: "Automatisk oversettelse er ikke aktivert." };
+  const supabase = await createClient();
+  const { data: items, error } = await supabase
+    .from("knowledge_items")
+    .select("id, title, body, status, visibility, category")
+    .eq("property_id", propertyId);
+  if (error) return { ok: false, message: GENERIC_ERROR };
+  const result = await syncItemTranslations(supabase, propertyId, items);
+  if (result.failed) return { ok: false, message: "Oversettelsen feilet. Prøv igjen om litt." };
+  await invalidateForProperty(propertyId);
+  refresh();
+  return { ok: true, data: { translated: result.translated } };
 }

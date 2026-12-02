@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { type BoardItem, KnowledgeBoard } from "@/components/knowledge/knowledge-board";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getKnowledgeItems } from "@/lib/data/properties";
+import { getKnowledgeItems, getProperty } from "@/lib/data/properties";
+import { createClient } from "@/lib/supabase/server";
+import { translationEnabled } from "@/lib/translation/deepl";
+import { getItemTranslations } from "@/lib/translation/service";
 
 export const metadata: Metadata = { title: "Guide" };
 
@@ -25,7 +28,9 @@ export default function GuidePage({ params }: PageProps<"/app/properties/[proper
 
 async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/guide">, "params">) {
   const { propertyId } = await params;
-  const items = await getKnowledgeItems(propertyId);
+  const [property, items] = await Promise.all([getProperty(propertyId), getKnowledgeItems(propertyId)]);
+  const translations = await getItemTranslations(await createClient(), items);
+  const canTranslate = translationEnabled() && property.content_language === "nb";
   const boardItems: BoardItem[] = items
     .filter((i) => i.status !== "suggested")
     .map((i) => ({
@@ -40,12 +45,24 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
       source: i.source,
       source_excerpt: i.source_excerpt,
       position: i.position,
+      translation: translations[i.id] ?? null,
     }));
+  const untranslated = canTranslate
+    ? boardItems.filter(
+        (i) =>
+          i.status === "published" &&
+          i.visibility === "guest" &&
+          i.category !== "operations" &&
+          (!i.translation || i.translation.stale),
+      ).length
+    : 0;
   return (
     <KnowledgeBoard
       propertyId={propertyId}
       items={boardItems}
       suggestionCount={items.length - boardItems.length}
+      translationEnabled={canTranslate}
+      untranslatedCount={untranslated}
     />
   );
 }

@@ -8,6 +8,7 @@ import { guideTags } from "@/lib/domain/guide";
 import { guideSlug } from "@/lib/domain/slug";
 import { PHOTO_BUCKET } from "@/lib/storage";
 import type { TablesUpdate } from "@/lib/supabase/database.types";
+import { syncPropertyTranslation } from "@/lib/translation/service";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
 import { createPropertySchema, propertyDetailsSchema } from "@/lib/validation/property";
@@ -92,13 +93,14 @@ export async function updatePropertyDetails(
       content_language: v.contentLanguage,
     })
     .eq("id", propertyId)
-    .select("id, slug")
+    .select("id, slug, tagline, welcome_message, content_language")
     .maybeSingle();
 
   if (error || !data) {
     console.error("updatePropertyDetails failed", error);
     return { ok: false, message: GENERIC_ERROR };
   }
+  await syncPropertyTranslation(supabase, data);
   invalidateGuide(data);
   refresh();
   return { ok: true };

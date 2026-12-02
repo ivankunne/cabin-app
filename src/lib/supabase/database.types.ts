@@ -291,10 +291,61 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["guest_events"]["Insert"]>;
         Relationships: [];
       };
+      knowledge_translations: {
+        Row: {
+          item_id: string;
+          locale: string;
+          property_id: string;
+          organization_id: string;
+          title: string;
+          body: string;
+          source_hash: string;
+          origin: Database["public"]["Enums"]["translation_origin"];
+          updated_at: string;
+        };
+        Insert: {
+          item_id: string;
+          locale: string;
+          /** Set by trigger from the knowledge item. */
+          property_id?: string;
+          organization_id?: string;
+          title: string;
+          body?: string;
+          source_hash: string;
+          origin?: Database["public"]["Enums"]["translation_origin"];
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["knowledge_translations"]["Insert"]>;
+        Relationships: [];
+      };
+      property_translations: {
+        Row: {
+          property_id: string;
+          locale: string;
+          organization_id: string;
+          tagline: string | null;
+          welcome_message: string | null;
+          source_hash: string;
+          origin: Database["public"]["Enums"]["translation_origin"];
+          updated_at: string;
+        };
+        Insert: {
+          property_id: string;
+          locale: string;
+          organization_id?: string;
+          tagline?: string | null;
+          welcome_message?: string | null;
+          source_hash: string;
+          origin?: Database["public"]["Enums"]["translation_origin"];
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["property_translations"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
-      get_guest_guide: { Args: { p_slug: string; p_preview?: boolean }; Returns: Json };
+      get_guest_guide: { Args: { p_slug: string; p_preview?: boolean; p_locale?: string | null }; Returns: Json };
       is_org_member: { Args: { org: string }; Returns: boolean };
     };
     Enums: {
@@ -314,6 +365,7 @@ export type Database = {
       knowledge_source: "host" | "ai" | "import";
       feedback_kind: "stay_rating" | "missing_info" | "issue" | "comment";
       question_outcome: "answered" | "unknown" | "refused" | "error";
+      translation_origin: "machine" | "host";
     };
     CompositeTypes: { [_ in never]: never };
   };

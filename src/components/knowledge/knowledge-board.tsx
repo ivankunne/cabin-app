@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, EyeOff, MoreHorizontal, Pencil, Plus, Search, Sparkles, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, EyeOff, Languages, Loader2, MoreHorizontal, Pencil, Plus, Search, Sparkles, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { deleteKnowledgeItem, reorderKnowledge } from "@/lib/actions/knowledge";
+import { deleteKnowledgeItem, reorderKnowledge, translateMissing } from "@/lib/actions/knowledge";
 import { CATEGORY_META, HOST_CATEGORY_ORDER, type KnowledgeCategory } from "@/lib/domain/categories";
 import { cn } from "@/lib/utils";
 import { type EditableItem, ItemEditor } from "./item-editor";
@@ -34,15 +34,20 @@ export function KnowledgeBoard({
   propertyId,
   items,
   suggestionCount,
+  translationEnabled,
+  untranslatedCount,
 }: {
   propertyId: string;
   items: BoardItem[];
   suggestionCount: number;
+  translationEnabled: boolean;
+  untranslatedCount: number;
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ item: BoardItem | null; category: KnowledgeCategory } | null>(null);
   const [deleting, setDeleting] = useState<BoardItem | null>(null);
   const [pending, startTransition] = useTransition();
+  const [translating, startTranslating] = useTransition();
 
   const normalizedQuery = query.trim().toLowerCase();
   const visible = useMemo(
@@ -134,6 +139,31 @@ export function KnowledgeBoard({
               <strong className="font-medium">{suggestionCount} forslag</strong> venter på godkjenning.
             </span>
           </Link>
+        )}
+
+        {untranslatedCount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 py-3 text-sm">
+            <span className="flex items-center gap-2 text-fg">
+              <Languages className="size-4 text-brand" aria-hidden="true" />
+              {untranslatedCount} {untranslatedCount === 1 ? "punkt mangler" : "punkter mangler"} engelsk versjon – gjestene
+              ser den norske teksten.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={translating}
+              onClick={() =>
+                startTranslating(async () => {
+                  const result = await translateMissing(propertyId);
+                  if (result.ok) toast.success(`${result.data.translated} punkter oversatt til engelsk`);
+                  else toast.error(result.message);
+                })
+              }
+            >
+              {translating && <Loader2 className="animate-spin" aria-hidden="true" />}
+              Oversett nå
+            </Button>
+          </div>
         )}
 
         {normalizedQuery && visible.length === 0 && (
@@ -239,6 +269,7 @@ export function KnowledgeBoard({
         defaultCategory={editing?.category}
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
+        translationEnabled={translationEnabled}
       />
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
