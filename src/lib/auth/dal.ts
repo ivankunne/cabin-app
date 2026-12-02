@@ -54,7 +54,9 @@ export const requireMembership = cache(async (): Promise<Membership> => {
     .maybeSingle();
 
   if (error) throw error;
-  if (!data) redirect("/login?error=no-organization");
+  // Valid session but no organisation: sign out properly, or the proxy would
+  // bounce /login back to /app forever.
+  if (!data) redirect("/auth/signout?reason=no-organization");
 
   return {
     user,

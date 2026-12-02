@@ -31,7 +31,8 @@ export async function proxy(request: NextRequest) {
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
-  if (userId && AUTH_PAGES.includes(pathname)) {
+  // Never bounce away from a login page that is explaining a problem.
+  if (userId && AUTH_PAGES.includes(pathname) && !request.nextUrl.searchParams.has("error")) {
     const url = request.nextUrl.clone();
     url.pathname = "/app";
     url.search = "";
