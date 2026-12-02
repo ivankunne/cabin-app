@@ -40,9 +40,14 @@ export async function asAnon<T>(db: Db, fn: (tx: Transaction) => Promise<T>) {
   return runAs(db, "anon", "", fn);
 }
 
+/** Runs as the service role (server-side writes), rolled back afterwards. */
+export async function asService<T>(db: Db, fn: (tx: Transaction) => Promise<T>) {
+  return runAs(db, "service_role", "", fn);
+}
+
 async function runAs<T>(
   db: Db,
-  role: "anon" | "authenticated",
+  role: "anon" | "authenticated" | "service_role",
   sub: string,
   fn: (tx: Transaction) => Promise<T>,
 ): Promise<T> {

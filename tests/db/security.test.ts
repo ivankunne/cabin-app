@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { asAnon, asUser, createTestDb, createUser } from "./harness";
+import { asAnon, asService, asUser, createTestDb, createUser } from "./harness";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let alice: { userId: string; orgId: string };
@@ -195,5 +195,45 @@ describe("photo storage", () => {
         tx.query(`insert into storage.objects (bucket_id, name) values ('property-photos', 'not-a-uuid/x.jpg')`),
       ),
     ).rejects.toThrow(/row-level security/);
+  });
+});
+
+describe("API role privileges", () => {
+  it("lets the service role read and write guest signals (server-side writes)", async () => {
+    const count = await asService(db, async (tx) => {
+      await tx.query(
+        `insert into public.guest_events (property_id, session_id, type) values ($1, 'session-123', 'view')`,
+        [alicePropertyId],
+      );
+      await tx.query(
+        `insert into public.guest_feedback (property_id, kind, rating) values ($1, 'stay_rating', 5)`,
+        [alicePropertyId],
+      );
+      const { rows } = await tx.query<{ n: number }>(`select count(*)::int as n from public.guest_events`);
+      return rows[0].n;
+    });
+    expect(count).toBe(1);
+  });
+
+  it("does not let hosts write guest signals directly", async () => {
+    await expect(
+      asUser(db, alice.userId, (tx) =>
+        tx.query(`insert into public.guest_events (property_id, session_id, type) values ($1, 's-1234567', 'view')`, [
+          alicePropertyId,
+        ]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("lets hosts create and edit knowledge through the API role", async () => {
+    const title = await asUser(db, alice.userId, async (tx) => {
+      const { rows } = await tx.query<{ title: string }>(
+        `insert into public.knowledge_items (property_id, category, title) values ($1, 'home', 'Peis') returning title`,
+        [alicePropertyId],
+      );
+      await tx.query(`update public.properties set tagline = 'Ny' where id = $1`, [alicePropertyId]);
+      return rows[0].title;
+    });
+    expect(title).toBe("Peis");
   });
 });
