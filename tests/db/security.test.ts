@@ -1,0 +1,199 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { asAnon, asUser, createTestDb, createUser } from "./harness";
+
+let db: Awaited<ReturnType<typeof createTestDb>>;
+let alice: { userId: string; orgId: string };
+let bob: { userId: string; orgId: string };
+let alicePropertyId: string;
+
+beforeAll(async () => {
+  db = await createTestDb();
+  alice = await createUser(db, "alice@example.com", "Alice Hansen");
+  bob = await createUser(db, "bob@example.com");
+
+  // Seed Alice's property + knowledge as superuser (bypasses RLS).
+  const { rows } = await db.query<{ id: string }>(
+    `insert into public.properties (organization_id, slug, name, status, wifi_network, wifi_password)
+     values ($1, 'fjellro-abc12', 'Fjellro', 'published', 'Fjellro-gjest', 'tyttebær42') returning id`,
+    [alice.orgId],
+  );
+  alicePropertyId = rows[0].id;
+
+  const items: Array<[string, string, string, string]> = [
+    ["home", "Badstue", "published", "guest"],
+    ["home", "Utkast om peis", "draft", "guest"],
+    ["arrival", "AI-forslag om parkering", "suggested", "guest"],
+    ["home", "Nøkkel til bod", "published", "private"],
+    ["operations", "Vaskebyrå", "published", "private"],
+  ];
+  for (const [category, title, status, visibility] of items) {
+    await db.query(
+      `insert into public.knowledge_items (property_id, organization_id, category, title, body, status, visibility)
+       values ($1, $2, $3, $4, 'tekst', $5, $6)`,
+      [alicePropertyId, alice.orgId, category, title, status, visibility],
+    );
+  }
+});
+
+describe("signup bootstrap", () => {
+  it("creates a profile, an organisation and an owner membership", async () => {
+    const { rows } = await db.query<{ name: string; role: string; full_name: string }>(
+      `select o.name, m.role, p.full_name
+       from public.organization_members m
+       join public.organizations o on o.id = m.organization_id
+       join public.profiles p on p.id = m.user_id
+       where m.user_id = $1`,
+      [alice.userId],
+    );
+    expect(rows).toEqual([{ name: "Alice Hansen", role: "owner", full_name: "Alice Hansen" }]);
+  });
+
+  it("falls back to the email local part for the organisation name", async () => {
+    const { rows } = await db.query<{ name: string }>(
+      `select name from public.organizations where id = $1`,
+      [bob.orgId],
+    );
+    expect(rows[0].name).toBe("bob");
+  });
+});
+
+describe("tenant isolation", () => {
+  it("lets members read their own properties and knowledge", async () => {
+    const count = await asUser(db, alice.userId, async (tx) => {
+      const { rows } = await tx.query<{ n: number }>(
+        `select count(*)::int as n from public.knowledge_items`,
+      );
+      return rows[0].n;
+    });
+    expect(count).toBe(5);
+  });
+
+  it("hides other organisations' data", async () => {
+    const result = await asUser(db, bob.userId, async (tx) => {
+      const properties = await tx.query(`select * from public.properties`);
+      const items = await tx.query(`select * from public.knowledge_items`);
+      return { properties: properties.rows.length, items: items.rows.length };
+    });
+    expect(result).toEqual({ properties: 0, items: 0 });
+  });
+
+  it("rejects creating a property in someone else's organisation", async () => {
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(
+          `insert into public.properties (organization_id, slug, name) values ($1, 'intruder', 'X')`,
+          [alice.orgId],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("rejects adding knowledge to someone else's property, even with a spoofed org id", async () => {
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(
+          `insert into public.knowledge_items (property_id, organization_id, category, title)
+           values ($1, $2, 'home', 'Injected')`,
+          [alicePropertyId, bob.orgId],
+        ),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("prevents moving a property to another organisation", async () => {
+    await expect(
+      db.query(`update public.properties set organization_id = $1 where id = $2`, [
+        bob.orgId,
+        alicePropertyId,
+      ]),
+    ).rejects.toThrow(/immutable/);
+  });
+
+  it("keeps operations knowledge private at the database level", async () => {
+    await expect(
+      db.query(
+        `insert into public.knowledge_items (property_id, organization_id, category, title, visibility)
+         values ($1, $2, 'operations', 'Leak', 'guest')`,
+        [alicePropertyId, alice.orgId],
+      ),
+    ).rejects.toThrow(/operations_are_private/);
+  });
+});
+
+describe("guest access", () => {
+  it("denies anonymous table access entirely", async () => {
+    await expect(asAnon(db, (tx) => tx.query(`select * from public.knowledge_items`))).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(asAnon(db, (tx) => tx.query(`select * from public.properties`))).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  it("returns only published, guest-visible knowledge in the public guide", async () => {
+    const guide = await asAnon(db, async (tx) => {
+      const { rows } = await tx.query<{ guide: { items: { title: string }[]; property: { wifiPassword: string } } }>(
+        `select public.get_guest_guide('fjellro-abc12') as guide`,
+      );
+      return rows[0].guide;
+    });
+    expect(guide.items.map((i) => i.title)).toEqual(["Badstue"]);
+    expect(guide.property.wifiPassword).toBe("tyttebær42");
+  });
+
+  it("returns nothing for unpublished guides, unless an org member previews", async () => {
+    await db.query(`update public.properties set status = 'draft' where id = $1`, [alicePropertyId]);
+    try {
+      const anon = await asAnon(db, async (tx) => {
+        const { rows } = await tx.query<{ guide: unknown }>(
+          `select public.get_guest_guide('fjellro-abc12', true) as guide`,
+        );
+        return rows[0].guide;
+      });
+      const stranger = await asUser(db, bob.userId, async (tx) => {
+        const { rows } = await tx.query<{ guide: unknown }>(
+          `select public.get_guest_guide('fjellro-abc12', true) as guide`,
+        );
+        return rows[0].guide;
+      });
+      const owner = await asUser(db, alice.userId, async (tx) => {
+        const { rows } = await tx.query<{ guide: { items: unknown[] } | null }>(
+          `select public.get_guest_guide('fjellro-abc12', true) as guide`,
+        );
+        return rows[0].guide;
+      });
+      expect(anon).toBeNull();
+      expect(stranger).toBeNull();
+      expect(owner?.items).toHaveLength(1);
+    } finally {
+      await db.query(`update public.properties set status = 'published' where id = $1`, [alicePropertyId]);
+    }
+  });
+});
+
+describe("photo storage", () => {
+  it("only allows uploads under the member's own organisation folder", async () => {
+    const own = await asUser(db, alice.userId, async (tx) => {
+      const { rows } = await tx.query(
+        `insert into storage.objects (bucket_id, name) values ('property-photos', $1) returning id`,
+        [`${alice.orgId}/${alicePropertyId}/a.jpg`],
+      );
+      return rows.length;
+    });
+    expect(own).toBe(1);
+
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(`insert into storage.objects (bucket_id, name) values ('property-photos', $1)`, [
+          `${alice.orgId}/${alicePropertyId}/b.jpg`,
+        ]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+
+    await expect(
+      asUser(db, alice.userId, (tx) =>
+        tx.query(`insert into storage.objects (bucket_id, name) values ('property-photos', 'not-a-uuid/x.jpg')`),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});

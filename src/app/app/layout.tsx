@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { brand } from "@/lib/brand";
+import { LogoMark } from "@/components/brand/logo";
+import { MobileNav } from "@/components/app-shell/mobile-nav";
+import { SidebarContent } from "@/components/app-shell/sidebar";
+
+export const metadata: Metadata = {
+  title: { default: "Oversikt", template: `%s · ${brand.name}` },
+  robots: { index: false, follow: false },
+};
+
+export default function AppLayout({ children }: LayoutProps<"/app">) {
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]">
+      <a
+        href="#main"
+        className="sr-only z-(--z-toast) rounded-md bg-fg px-3 py-2 text-fg-inverse focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Hopp til innhold
+      </a>
+      <aside className="sticky top-0 hidden h-dvh border-r border-border-subtle bg-surface-sunken lg:block">
+        <SidebarContent />
+      </aside>
+      <div className="min-w-0">
+        <header className="sticky top-0 z-(--z-header) flex h-(--header-height) items-center justify-between border-b border-border-subtle bg-bg/95 px-4 lg:hidden">
+          <Link href="/app" aria-label="Oversikt" className="rounded-sm">
+            <LogoMark />
+          </Link>
+          <MobileNav>
+            <SidebarContent />
+          </MobileNav>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-(--container-app) px-(--space-gutter) py-8 lg:py-12">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
