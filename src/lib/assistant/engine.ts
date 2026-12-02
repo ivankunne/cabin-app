@@ -90,7 +90,9 @@ function indexGuide(guide: GuestGuide, locale: GuestLocale): { items: IndexedIte
       bodyTokens,
       titleConcepts: conceptsOf(titleTokenList),
       bodyConcepts: conceptsOf(bodyTokenList),
-      length: bodyTokenList.length,
+      // Length of what the guest reads — indexing both languages must not
+      // make an item look twice as long.
+      length: tokenize(shown.body).length,
     };
   });
   return { items, df };

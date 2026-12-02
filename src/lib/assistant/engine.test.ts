@@ -113,6 +113,15 @@ describe("answerFromGuide", () => {
     const en = answerFromGuide(translated, "How long does the sauna take to heat up?", "en");
     expect(en.sourceIds[0]).toBe("sauna");
     expect(en.answer).toContain("Turn on the switch");
+    const withRules: GuestGuide = {
+      ...translated,
+      items: translated.items.map((i) =>
+        i.id === "rules"
+          ? { ...i, translation: { title: "House rules", body: "- No smoking indoors\n- Dogs are welcome by prior arrangement" } }
+          : i,
+      ),
+    };
+    expect(answerFromGuide(withRules, "Can we bring our dog?", "en").sourceIds[0]).toBe("rules");
     // Norwegian guests still get the host's original words.
     expect(answerFromGuide(translated, "Hvordan fungerer badstuen?", "nb").answer).toContain("Slå på bryteren");
   });

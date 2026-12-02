@@ -9,7 +9,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
 import { translationEnabled } from "@/lib/translation/deepl";
-import { saveHostTranslation, syncItemTranslations } from "@/lib/translation/service";
+import { saveHostTranslation, syncItemTranslations, syncPropertyTranslation } from "@/lib/translation/service";
 import { knowledgeItemSchema } from "@/lib/validation/knowledge";
 
 const GENERIC_ERROR = "Noe gikk galt. Prøv igjen om litt.";
@@ -212,6 +212,13 @@ export async function translateMissing(propertyId: string): Promise<ActionResult
   if (error) return { ok: false, message: GENERIC_ERROR };
   const result = await syncItemTranslations(supabase, propertyId, items);
   if (result.failed) return { ok: false, message: "Oversettelsen feilet. Prøv igjen om litt." };
+  // The tagline and welcome note are part of the guide too.
+  const { data: property } = await supabase
+    .from("properties")
+    .select("id, tagline, welcome_message, content_language")
+    .eq("id", propertyId)
+    .maybeSingle();
+  if (property) await syncPropertyTranslation(supabase, property);
   await invalidateForProperty(propertyId);
   refresh();
   return { ok: true, data: { translated: result.translated } };
