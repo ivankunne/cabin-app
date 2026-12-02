@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { GuideSkeleton } from "@/components/guest/guide-skeleton";
 import { GuideView } from "@/components/guest/guide-view";
-import { aiConfigured } from "@/lib/ai/models";
 import { getGuidePreview } from "@/lib/data/guide";
 import { isGuestLocale } from "@/lib/i18n/guest-locale";
 import { notFound } from "next/navigation";
@@ -35,7 +34,7 @@ async function Preview({ params, searchParams }: Props) {
         </Link>
         <span className="hidden sm:inline">Slik ser gjestene guiden</span>
       </div>
-      <GuideView guide={guide} locale={lang} preview={guide.property.status !== "published"} assistantEnabled={aiConfigured()} />
+      <GuideView guide={guide} locale={lang} preview={guide.property.status !== "published"} />
     </>
   );
 }

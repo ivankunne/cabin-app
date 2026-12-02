@@ -1,28 +1,26 @@
-import { createTextStreamResponse, Output, streamText, toTextStream } from "ai";
-import { buildAssistantInstructions } from "@/lib/ai/assistant-prompt";
-import { askRequestSchema, assistantAnswerSchema, type AssistantAnswer } from "@/lib/ai/assistant-schema";
-import { aiConfigured, models } from "@/lib/ai/models";
+import { answerFromGuide } from "@/lib/assistant/engine";
+import { answerWithLlm, llmEnabled } from "@/lib/assistant/llm";
+import { askRequestSchema, type AskResponse } from "@/lib/assistant/schema";
 import { getPublishedGuide } from "@/lib/data/guide";
 import { parseGuide, type GuestGuide } from "@/lib/domain/guide";
 import { clientHash, jsonError, minutesAgo } from "@/lib/guest/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export const maxDuration = 60;
+const PER_CLIENT_PER_HOUR = 60;
+const PER_PROPERTY_PER_DAY = 1000;
 
-const PER_CLIENT_PER_HOUR = 30;
-const PER_PROPERTY_PER_DAY = 500;
-
+/**
+ * Guest questions. Answers come only from the property's published,
+ * guest-visible guide (or, for a host preview, the draft guide — membership
+ * is checked inside get_guest_guide). Every question is logged for insights.
+ */
 export async function POST(request: Request, { params }: RouteContext<"/api/guest/[slug]/ask">) {
   const { slug } = await params;
-  if (!aiConfigured()) return jsonError(503, "unavailable");
-
   const parsed = askRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "invalid_request");
-  const { id, sessionId, question, locale, preview, history } = parsed.data;
+  const { id, sessionId, question, locale, preview } = parsed.data;
 
-  // Load ONLY published, guest-visible knowledge (or, for a host preview, the
-  // draft guide — membership is checked inside get_guest_guide).
   let guide: GuestGuide | null;
   if (preview) {
     const supabase = await createClient();
@@ -54,60 +52,39 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
   }
 
   const startedAt = Date.now();
-  const result = streamText({
-    model: models.assistant,
-    instructions: buildAssistantInstructions(guide),
-    messages: [
-      ...history.flatMap((turn) => [
-        { role: "user" as const, content: turn.question },
-        { role: "assistant" as const, content: turn.answer },
-      ]),
-      { role: "user", content: question },
-    ],
-    output: Output.object({ schema: assistantAnswerSchema }),
-    maxOutputTokens: 900,
-    temperature: 0.2,
-    abortSignal: request.signal,
-  });
+  let engine = "builtin";
+  let result: AskResponse;
+  if (llmEnabled()) {
+    try {
+      result = await answerWithLlm(guide, question, request.signal);
+      engine = "llm";
+    } catch (error) {
+      console.error("LLM assistant failed; falling back to built-in", error);
+      result = answerFromGuide(guide, question, locale);
+    }
+  } else {
+    result = answerFromGuide(guide, question, locale);
+  }
 
   const knownIds = new Set(guide.items.map((i) => i.id));
-  const record = async (answer: AssistantAnswer | null) => {
-    if (!admin || !guide) return;
+  result = { ...result, sourceIds: result.sourceIds.filter((sid) => knownIds.has(sid)) };
+
+  if (admin) {
     const { error } = await admin.from("guest_questions").insert({
       id,
       property_id: guide.property.id,
       session_id: sessionId,
       question,
-      answer: answer?.answer.slice(0, 4000) ?? null,
-      outcome: answer ? answer.status : "error",
-      source_item_ids: answer ? answer.sourceIds.filter((sid) => knownIds.has(sid)) : [],
+      answer: result.answer.slice(0, 4000),
+      outcome: result.status,
+      source_item_ids: result.sourceIds,
       locale,
       client_hash: hash,
-      model: models.assistant,
+      model: engine,
       latency_ms: Date.now() - startedAt,
     });
     if (error && error.code !== "23505") console.error("guest question log failed", error);
-  };
+  }
 
-  const text$ = toTextStream({ stream: result.stream });
-  const stream = new ReadableStream<string>({
-    async start(controller) {
-      const reader = text$.getReader();
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          controller.enqueue(value);
-        }
-        await record(await result.output);
-        controller.close();
-      } catch (error) {
-        console.error("assistant failed", error);
-        await record(null).catch(() => undefined);
-        controller.error(error);
-      }
-    },
-  });
-
-  return createTextStreamResponse({ stream, headers: { "Cache-Control": "no-store" } });
+  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
 }

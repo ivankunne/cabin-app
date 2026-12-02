@@ -5,9 +5,7 @@ import { Suspense } from "react";
 import { ImportPanel } from "@/components/onboarding/import-panel";
 import { type Suggestion, SuggestionReview } from "@/components/onboarding/suggestion-review";
 import { Skeleton } from "@/components/ui/skeleton";
-import { aiConfigured } from "@/lib/ai/models";
 import { getKnowledgeItems, getProperty } from "@/lib/data/properties";
-import { FormAlert } from "@/components/form/form-alert";
 
 export const metadata: Metadata = { title: "Importer" };
 
@@ -45,41 +43,31 @@ async function Setup({ params }: Pick<PageProps<"/app/properties/[propertyId]/se
           <div>
             <h1 className="font-display-tight text-2xl text-fg">Del det du allerede har</h1>
             <p className="mt-1 max-w-2xl text-fg-muted">
-              Assistenten gjør teksten, PDF-en eller bildene dine om til en ryddig guide. Du ser over alt før noe blir
+              Lim inn teksten du allerede bruker, så deles den opp i forslag til guiden. Du ser over alt før noe blir
               synlig for gjestene.
             </p>
           </div>
-          {aiConfigured() ? (
-            <ImportPanel
-              propertyId={property.id}
-              currentFacts={{
-                wifiNetwork: property.wifi_network,
-                wifiPassword: property.wifi_password,
-                checkInTime: property.check_in_time?.slice(0, 5) ?? null,
-                checkOutTime: property.check_out_time?.slice(0, 5) ?? null,
-                hostPhone: property.host_phone,
-                hostEmail: property.host_email,
-                maxGuests: property.max_guests,
-                address: property.address,
-              }}
-            />
-          ) : (
-            <FormAlert tone="info">
-              Assistenten er ikke aktivert i dette miljøet ennå. Du kan bygge guiden manuelt under{" "}
-              <Link className="font-medium underline" href={`/app/properties/${property.id}/guide`}>
-                Guide
-              </Link>
-              .
-            </FormAlert>
-          )}
+          <ImportPanel
+            propertyId={property.id}
+            currentFacts={{
+              wifiNetwork: property.wifi_network,
+              wifiPassword: property.wifi_password,
+              checkInTime: property.check_in_time?.slice(0, 5) ?? null,
+              checkOutTime: property.check_out_time?.slice(0, 5) ?? null,
+              hostPhone: property.host_phone,
+              hostEmail: property.host_email,
+              maxGuests: property.max_guests,
+              address: property.address,
+            }}
+          />
         </div>
         <aside className="content-start lg:pt-14">
           <h2 className="eyebrow">Fungerer godt med</h2>
           <ul className="mt-3 grid gap-2 text-sm text-fg-muted">
             <li>Velkomstbrevet du sender gjestene i dag</li>
-            <li>Husmanualen eller permen i hytta (PDF eller bilder)</li>
+            <li>Husmanualen – kopier teksten fra dokumentet</li>
             <li>Meldinger du ofte svarer gjestene på</li>
-            <li>Bilder av bruksanvisninger og skilt</li>
+            <li>Notater fra telefonen</li>
             <li>Notater til vaskehjelpen – de blir private</li>
           </ul>
         </aside>

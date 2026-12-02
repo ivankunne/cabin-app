@@ -1,10 +1,9 @@
 "use client";
 
-import { useObject } from "@ai-sdk/react";
 import { ArrowUp, BookOpen, Check, Loader2, MessageCircle, Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { type AssistantAnswer, assistantAnswerSchema } from "@/lib/ai/assistant-schema";
+import type { AskResponse } from "@/lib/assistant/schema";
 import { guestDictionary } from "@/lib/i18n/guest-dictionary";
 import { cn } from "@/lib/utils";
 import { useGuest } from "./guest-context";
@@ -13,21 +12,11 @@ type Turn = {
   id: string;
   question: string;
   answer?: string;
-  status?: AssistantAnswer["status"];
+  status?: AskResponse["status"];
   sourceIds?: string[];
   error?: "rate" | "down";
   reported?: boolean;
 };
-
-function errorKind(error: Error): Turn["error"] {
-  try {
-    const parsed = JSON.parse(error.message) as { code?: string };
-    if (parsed.code === "rate_limited") return "rate";
-  } catch {
-    // not JSON
-  }
-  return "down";
-}
 
 export function Assistant({
   items,
@@ -43,45 +32,41 @@ export function Assistant({
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
-  const current = useRef<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const titles = new Map(items.map((i) => [i.id, i.title]));
 
   const updateTurn = (id: string, patch: Partial<Turn>) =>
     setTurns((prev) => prev.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
 
-  const { object, submit, isLoading } = useObject({
-    api: `/api/guest/${slug}/ask`,
-    schema: assistantAnswerSchema,
-    onFinish: ({ object: result }) => {
-      if (!current.current) return;
-      if (result) {
-        updateTurn(current.current, { answer: result.answer, status: result.status, sourceIds: result.sourceIds });
-      } else {
-        updateTurn(current.current, { error: "down" });
-      }
-    },
-    onError: (error) => {
-      if (current.current) updateTurn(current.current, { error: errorKind(error) });
-    },
-  });
-
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [turns.length, object?.answer]);
+  }, [turns]);
 
-  const ask = (question: string) => {
+  const ask = async (question: string) => {
     const text = question.trim();
     if (text.length < 2 || isLoading) return;
     const id = crypto.randomUUID();
-    current.current = id;
-    const history = turns
-      .filter((turn) => turn.answer)
-      .slice(-3)
-      .map((turn) => ({ question: turn.question, answer: turn.answer! }));
     setTurns((prev) => [...prev, { id, question: text }]);
     setInput("");
-    submit({ id, sessionId: getSessionId(), question: text, locale, preview, history });
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/guest/${slug}/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, sessionId: getSessionId(), question: text, locale, preview }),
+      });
+      if (!res.ok) {
+        updateTurn(id, { error: res.status === 429 ? "rate" : "down" });
+        return;
+      }
+      const result = (await res.json()) as AskResponse;
+      updateTurn(id, { answer: result.answer, status: result.status, sourceIds: result.sourceIds });
+    } catch {
+      updateTurn(id, { error: "down" });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const reportMissing = async (turn: Turn) => {
@@ -146,7 +131,7 @@ export function Assistant({
                   <button
                     key={s}
                     type="button"
-                    onClick={() => ask(s)}
+                    onClick={() => void ask(s)}
                     className="rounded-full border border-border bg-surface px-3.5 py-2 text-sm text-fg transition-fast transition-colors hover:border-brand"
                   >
                     {s}
@@ -158,7 +143,7 @@ export function Assistant({
             <ol className="grid gap-6">
               {turns.map((turn, index) => {
                 const streaming = isLoading && index === turns.length - 1 && !turn.answer && !turn.error;
-                const answer = streaming ? object?.answer : turn.answer;
+                const answer = turn.answer;
                 return (
                   <li key={turn.id} className="grid gap-3">
                     <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-4 py-2.5 text-md text-on-brand">
@@ -236,7 +221,7 @@ export function Assistant({
             className="border-t border-border-subtle bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
               e.preventDefault();
-              ask(input);
+              void ask(input);
             }}
           >
             <div className="flex items-end gap-2 rounded-2xl border border-border-input bg-bg p-1.5 pl-4 focus-within:border-focus focus-within:ring-3 focus-within:ring-focus/20">
@@ -252,7 +237,7 @@ export function Assistant({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
-                    ask(input);
+                    void ask(input);
                   }
                 }}
                 placeholder={t.askPlaceholder}

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { applyExtractedFacts } from "@/lib/actions/properties";
-import type { ExtractedFacts } from "@/lib/ai/extraction-schema";
+import type { ImportedFacts as ExtractedFacts } from "@/lib/import/parse-text";
 
 const LABELS: Record<keyof ExtractedFacts, string> = {
   wifiNetwork: "Wi-Fi-nettverk",

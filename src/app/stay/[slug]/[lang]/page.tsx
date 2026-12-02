@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { GuideView } from "@/components/guest/guide-view";
 import { GuideSkeleton } from "@/components/guest/guide-skeleton";
-import { aiConfigured } from "@/lib/ai/models";
 import { getPublishedGuide } from "@/lib/data/guide";
 import { isGuestLocale } from "@/lib/i18n/guest-locale";
 
@@ -33,5 +32,5 @@ async function Guide({ params }: Pick<Props, "params">) {
   if (!isGuestLocale(lang)) notFound();
   const guide = await getPublishedGuide(slug);
   if (!guide) notFound();
-  return <GuideView guide={guide} locale={lang} assistantEnabled={aiConfigured()} />;
+  return <GuideView guide={guide} locale={lang} />;
 }

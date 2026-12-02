@@ -7,8 +7,6 @@ import "server-only";
 export const models = {
   /** Guest assistant: fast and inexpensive, answers from supplied knowledge. */
   assistant: process.env.AI_MODEL_ASSISTANT || "anthropic/claude-haiku-5.5",
-  /** Onboarding extraction: reads long documents, PDFs and photos. */
-  extraction: process.env.AI_MODEL_EXTRACTION || "anthropic/claude-sonnet-5.5",
 } as const;
 
 /**

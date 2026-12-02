@@ -105,7 +105,7 @@ function FirstRun({ email }: { email: string | null }) {
         </h1>
         <p className="mt-5 text-lg text-fg-muted">
           Start med et navn. Etterpå kan du lime inn velkomstbrevet eller husmanualen du allerede
-          har, så strukturerer assistenten det for deg – du bestemmer hva som publiseres.
+          har, så deles det opp i forslag – du bestemmer hva som publiseres.
         </p>
         <div className="mt-10 rounded-lg border border-border bg-surface p-6 shadow-sm">
           <CreatePropertyForm autoFocus />
@@ -115,7 +115,7 @@ function FirstRun({ email }: { email: string | null }) {
       <ol className="grid content-start gap-6 border-t border-border pt-8 lg:mt-24 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
         {[
           ["Gi stedet et navn", "Det tar ti sekunder."],
-          ["Del det du allerede har", "Lim inn tekst, last opp en PDF eller et bilde av instruksjonene."],
+          ["Del det du allerede har", "Lim inn velkomstbrevet, husmanualen eller notatene dine."],
           ["Se over og publiser", "Godkjenn forslagene, og del lenken eller QR-koden med gjestene."],
         ].map(([title, text], index) => (
           <li key={title} className="grid grid-cols-[2rem_1fr] gap-3">

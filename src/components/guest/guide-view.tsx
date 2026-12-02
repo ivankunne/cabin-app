@@ -22,12 +22,10 @@ export function GuideView({
   guide,
   locale,
   preview = false,
-  assistantEnabled,
 }: {
   guide: GuestGuide;
   locale: GuestLocale;
   preview?: boolean;
-  assistantEnabled: boolean;
 }) {
   const t = guestDictionary(locale);
   const { property, photos, items } = guide;
@@ -232,13 +230,11 @@ export function GuideView({
         </main>
       </div>
 
-      {assistantEnabled && (
-        <Assistant
-          items={items.map((i) => ({ id: i.id, title: i.title }))}
-          hostPhone={property.hostPhone}
-          suggestions={t.suggestions}
-        />
-      )}
+      <Assistant
+        items={items.map((i) => ({ id: i.id, title: i.title }))}
+        hostPhone={property.hostPhone}
+        suggestions={t.suggestions}
+      />
     </GuestProvider>
   );
 }

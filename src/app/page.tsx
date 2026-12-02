@@ -86,7 +86,7 @@ export default function HomePage() {
                 {
                   icon: Sparkles,
                   title: "Del det du har",
-                  text: "Lim inn velkomstbrevet, last opp husmanualen eller ta bilde av bruksanvisninger. Assistenten lager et ryddig utkast.",
+                  text: "Lim inn velkomstbrevet eller husmanualen du allerede har. Teksten deles opp i et ryddig utkast du kan se over.",
                 },
                 {
                   icon: BookOpen,
@@ -124,7 +124,7 @@ export default function HomePage() {
               {
                 icon: MessageCircle,
                 title: "Svar døgnet rundt",
-                text: "Gjestene kan spørre om badstuen eller parkeringen. Svarene kommer fra din guide – og står det ikke der, sier assistenten ifra i stedet for å gjette.",
+                text: "Gjestene kan spørre om badstuen eller parkeringen og får svar hentet rett fra din guide. Står det ikke der, sier guiden ifra i stedet for å gjette.",
               },
               {
                 icon: TrendingUp,

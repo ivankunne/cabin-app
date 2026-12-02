@@ -131,7 +131,7 @@ export function KnowledgeBoard({
           >
             <Sparkles className="size-4 text-warning" aria-hidden="true" />
             <span>
-              <strong className="font-medium">{suggestionCount} forslag</strong> fra assistenten venter på godkjenning.
+              <strong className="font-medium">{suggestionCount} forslag</strong> venter på godkjenning.
             </span>
           </Link>
         )}

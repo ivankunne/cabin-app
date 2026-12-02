@@ -53,7 +53,7 @@ async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]
                 {suggestions} forslag venter på deg
               </span>
               <span className="block text-sm text-fg-muted">
-                Assistenten har laget forslag fra materialet ditt. Ingenting vises for gjester før du godkjenner det.
+                Teksten du limte inn er delt opp i forslag. Ingenting vises for gjester før du godkjenner det.
               </span>
             </span>
             <ArrowRight className="size-4 shrink-0 text-warning transition-transform transition-fast group-hover:translate-x-0.5" aria-hidden="true" />
@@ -64,8 +64,8 @@ async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]
           <section className="rounded-lg border border-dashed border-border-strong p-6">
             <h2 className="font-display-tight text-xl text-fg">Fyll guiden på et par minutter</h2>
             <p className="mt-2 max-w-prose text-fg-muted">
-              Har du et velkomstbrev, en husmanual eller notater på telefonen? Lim det inn, så lager
-              assistenten et utkast du kan se over.
+              Har du et velkomstbrev, en husmanual eller notater på telefonen? Lim det inn, så får du
+              et utkast du kan se over.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Button asChild>
