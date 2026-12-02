@@ -7,6 +7,7 @@ import { requireMembership } from "@/lib/auth/dal";
 import { guideTags } from "@/lib/domain/guide";
 import { guideSlug } from "@/lib/domain/slug";
 import { PHOTO_BUCKET } from "@/lib/storage";
+import type { TablesUpdate } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
 import { createPropertySchema, propertyDetailsSchema } from "@/lib/validation/property";
@@ -275,6 +276,58 @@ export async function movePhotoToFront(photoId: string): Promise<ActionResult> {
   );
   if (results.some((r) => r.error)) return { ok: false, message: GENERIC_ERROR };
   invalidateGuide(photo.properties);
+  refresh();
+  return { ok: true };
+}
+
+// ─── Facts found by the onboarding assistant ─────────────────────────────
+
+const factsSchema = propertyDetailsSchema
+  .pick({
+    wifiNetwork: true,
+    wifiPassword: true,
+    checkInTime: true,
+    checkOutTime: true,
+    hostPhone: true,
+    hostEmail: true,
+    maxGuests: true,
+    address: true,
+  })
+  .partial();
+
+/** Applies only the facts the host ticked in the review step. */
+export async function applyExtractedFacts(propertyId: string, input: unknown): Promise<ActionResult> {
+  await requireMembership();
+  if (!uuid.safeParse(propertyId).success) return { ok: false, message: GENERIC_ERROR };
+  const parsed = factsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Noen av verdiene har feil format. Rett dem under Detaljer." };
+  }
+  const v = parsed.data;
+  const update: TablesUpdate<"properties"> = {
+    ...(v.wifiNetwork && { wifi_network: v.wifiNetwork }),
+    ...(v.wifiPassword && { wifi_password: v.wifiPassword }),
+    ...(v.checkInTime && { check_in_time: v.checkInTime }),
+    ...(v.checkOutTime && { check_out_time: v.checkOutTime }),
+    ...(v.hostPhone && { host_phone: v.hostPhone }),
+    ...(v.hostEmail && { host_email: v.hostEmail }),
+    ...(v.maxGuests && { max_guests: v.maxGuests }),
+    ...(v.address && { address: v.address }),
+  };
+  if (Object.keys(update).length === 0) return { ok: true };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("properties")
+    .update(update)
+    .eq("id", propertyId)
+    .select("id, slug")
+    .maybeSingle();
+  if (error || !data) {
+    console.error("applyExtractedFacts failed", error);
+    return { ok: false, message: GENERIC_ERROR };
+  }
+  invalidateGuide(data);
   refresh();
   return { ok: true };
 }

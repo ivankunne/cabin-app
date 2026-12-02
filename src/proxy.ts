@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
   const { response, userId } = await updateSession(request);
 
   // Optimistic redirects. Real authorisation happens in the DAL and RLS.
-  if (!userId && pathname.startsWith("/app")) {
+  if (!userId && (pathname.startsWith("/app") || pathname.startsWith("/preview"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -42,5 +42,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/signup", "/auth/:path*", "/api/host/:path*", "/stay/:path*"],
+  matcher: ["/app/:path*", "/preview/:path*", "/login", "/signup", "/auth/:path*", "/api/host/:path*", "/stay/:path*"],
 };

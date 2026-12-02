@@ -10,6 +10,11 @@ import type { Database } from "./database.types";
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    console.error("Supabase env vars missing — treating request as signed out. See .env.example.");
+    return { response, userId: null };
+  }
+
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,

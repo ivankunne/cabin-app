@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const nextParam = searchParams.get("next") ?? "/app";
-  const next = /^\/app(\/[\w\-/]*)?$/.test(nextParam) ? nextParam : "/app";
+  const next = /^\/(app|preview)(\/[\w\-/]*)?$/.test(nextParam) ? nextParam : "/app";
 
   const supabase = await createClient();
   const code = searchParams.get("code");

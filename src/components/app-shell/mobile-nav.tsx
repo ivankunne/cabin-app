@@ -2,7 +2,7 @@
 
 import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -11,6 +11,20 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
  * to the path it was opened on, so navigating closes it automatically.
  */
 export function MobileNav({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <Button variant="ghost" size="icon" aria-label="Åpne meny" disabled>
+          <Menu />
+        </Button>
+      }
+    >
+      <MobileNavSheet>{children}</MobileNavSheet>
+    </Suspense>
+  );
+}
+
+function MobileNavSheet({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [openOn, setOpenOn] = useState<string | null>(null);
   return (

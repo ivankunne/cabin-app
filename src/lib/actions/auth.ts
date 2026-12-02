@@ -10,7 +10,7 @@ import { type ActionResult, fieldErrors } from "@/lib/validation/common";
 /** Only allow same-site redirects into the app after login. */
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
-  return /^\/app(\/[\w\-/]*)?$/.test(next) ? next : "/app";
+  return /^\/(app|preview)(\/[\w\-/]*)?$/.test(next) ? next : "/app";
 }
 
 async function requestOrigin(): Promise<string> {

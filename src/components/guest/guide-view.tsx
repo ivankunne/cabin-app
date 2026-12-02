@@ -1,0 +1,304 @@
+import { ArrowUpRight, Clock, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import Image from "next/image";
+import { LogoMark } from "@/components/brand/logo";
+import { AMENITIES, isAmenity } from "@/lib/domain/amenities";
+import { brand } from "@/lib/brand";
+import { CATEGORY_META, GUEST_CATEGORY_ORDER, LOCAL_KINDS, type LocalKind } from "@/lib/domain/categories";
+import type { GuestGuide, GuideItem } from "@/lib/domain/guide";
+import { guestDictionary } from "@/lib/i18n/guest-dictionary";
+import type { GuestLocale } from "@/lib/i18n/guest-locale";
+import { photoUrl } from "@/lib/storage";
+import { Assistant } from "./assistant";
+import { GuestProvider } from "./guest-context";
+import { ItemLink } from "./item-link";
+import { LanguageSwitch } from "./language-switch";
+import { MissingInfo } from "./missing-info";
+import { RichText } from "./rich-text";
+import { StayRating } from "./stay-rating";
+import { TrackedItem } from "./tracked-item";
+import { WifiCard } from "./wifi-card";
+
+export function GuideView({
+  guide,
+  locale,
+  preview = false,
+  assistantEnabled,
+}: {
+  guide: GuestGuide;
+  locale: GuestLocale;
+  preview?: boolean;
+  assistantEnabled: boolean;
+}) {
+  const t = guestDictionary(locale);
+  const { property, photos, items } = guide;
+  const [cover, ...gallery] = photos;
+  const contentLang = property.contentLanguage;
+  const featured = items.filter((i) => i.featured);
+  const sections = GUEST_CATEGORY_ORDER.map((category) => ({
+    category,
+    items: items.filter((i) => i.category === category),
+  })).filter((s) => s.items.length > 0 || (s.category === "about" && property.amenities.length > 0));
+  const amenities = property.amenities.filter(isAmenity);
+  const meta = [
+    property.area,
+    property.maxGuests ? t.guests(property.maxGuests) : null,
+    property.bedrooms ? t.bedrooms(property.bedrooms) : null,
+  ].filter(Boolean);
+  const hasContact = Boolean(property.hostPhone || property.hostEmail);
+
+  return (
+    <GuestProvider slug={property.slug} locale={locale} preview={preview}>
+      {preview && (
+        <div className="bg-warning-soft px-4 py-2 text-center text-sm font-medium text-warning">{t.previewBanner}</div>
+      )}
+      <div lang={locale} className="min-h-dvh pb-32">
+        <header className="mx-auto flex max-w-(--container-guide) items-center justify-end px-5 pt-4">
+          <LanguageSwitch slug={property.slug} locale={locale} preview={preview} />
+        </header>
+
+        {/* ─── Welcome ─────────────────────────────────────────── */}
+        <div className="mx-auto max-w-4xl sm:px-5">
+          {cover && (
+            <div className="relative mt-4 aspect-[4/3] overflow-hidden bg-surface-sunken sm:aspect-[16/9] sm:rounded-xl">
+              <Image
+                src={photoUrl(cover.path)}
+                alt={cover.alt ?? ""}
+                fill
+                priority
+                sizes="(min-width: 56rem) 56rem, 100vw"
+                className="object-cover"
+              />
+            </div>
+          )}
+        </div>
+        <main className="mx-auto max-w-(--container-guide) px-5">
+          <div className={cover ? "pt-8" : "pt-10"}>
+            <p className="eyebrow">{t.welcomeTo}</p>
+            <h1 className="font-display-tight mt-2 text-display text-fg" lang={contentLang}>
+              {property.name}
+            </h1>
+            {meta.length > 0 && <p className="mt-3 text-md text-fg-muted">{meta.join(" · ")}</p>}
+            {property.tagline && (
+              <p className="mt-2 text-lg text-fg" lang={contentLang}>
+                {property.tagline}
+              </p>
+            )}
+            {property.welcomeMessage && (
+              <figure className="mt-8 border-l-2 border-accent pl-5" lang={contentLang}>
+                <blockquote className="font-display-tight text-xl text-fg italic">
+                  <RichText text={property.welcomeMessage} className="text-xl" />
+                </blockquote>
+                {property.hostName && <figcaption className="mt-3 text-sm text-fg-muted">— {property.hostName}</figcaption>}
+              </figure>
+            )}
+          </div>
+
+          {/* ─── Essentials ─────────────────────────────────────── */}
+          <section aria-labelledby="essentials" className="mt-12">
+            <h2 id="essentials" className="eyebrow">
+              {t.essentials}
+            </h2>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {property.checkInTime && (
+                <Tile icon={<LogIn className="size-4" />} label={t.checkIn} value={t.from(property.checkInTime)} />
+              )}
+              {property.checkOutTime && (
+                <Tile icon={<LogOut className="size-4" />} label={t.checkOut} value={t.by(property.checkOutTime)} />
+              )}
+              {property.wifiNetwork && <WifiCard network={property.wifiNetwork} password={property.wifiPassword} />}
+              {featured.map((item) => (
+                <ItemLink
+                  key={item.id}
+                  id={item.id}
+                  className="group col-span-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 transition-fast transition-colors hover:border-brand sm:col-span-1"
+                >
+                  <span className="min-w-0" lang={contentLang}>
+                    <span className="block text-xs text-fg-subtle">{CATEGORY_META[item.category].guestLabel[locale]}</span>
+                    <span className="block truncate font-medium text-fg">{item.title}</span>
+                  </span>
+                  <ArrowUpRight className="size-4 shrink-0 text-fg-subtle group-hover:text-brand" aria-hidden="true" />
+                </ItemLink>
+              ))}
+              {hasContact && (
+                <div className="col-span-2 rounded-lg border border-border bg-surface p-4">
+                  <p className="text-sm font-medium text-fg-muted">{t.contactHost}</p>
+                  {property.hostName && <p className="mt-1 text-lg text-fg">{property.hostName}</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {property.hostPhone && (
+                      <>
+                        <ContactButton href={`tel:${property.hostPhone.replace(/\s/g, "")}`} icon={<Phone className="size-4" />}>
+                          {t.call}
+                        </ContactButton>
+                        <ContactButton href={`sms:${property.hostPhone.replace(/\s/g, "")}`} icon={<MessageSquare className="size-4" />}>
+                          {t.sms}
+                        </ContactButton>
+                      </>
+                    )}
+                    {property.hostEmail && (
+                      <ContactButton href={`mailto:${property.hostEmail}`} icon={<Mail className="size-4" />}>
+                        {t.email}
+                      </ContactButton>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ─── Contents ───────────────────────────────────────── */}
+          {sections.length > 1 && (
+            <nav
+              aria-label={t.sections}
+              className="sticky top-0 z-(--z-sticky) -mx-5 mt-12 overflow-x-auto border-b border-border-subtle bg-bg/95 px-5 py-3 [scrollbar-width:none]"
+            >
+              <ul className="flex min-w-max gap-2">
+                {sections.map(({ category }) => (
+                  <li key={category}>
+                    <a
+                      href={`#${category}`}
+                      className="inline-flex h-9 items-center rounded-full border border-border bg-surface px-3.5 text-sm text-fg transition-fast transition-colors hover:border-brand"
+                    >
+                      {CATEGORY_META[category].guestLabel[locale]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          {sections.map(({ category, items: sectionItems }) => (
+            <section key={category} id={category} aria-labelledby={`${category}-title`} className="mt-12 scroll-mt-16">
+              <h2 id={`${category}-title`} className="font-display-tight border-b border-fg pb-2 text-2xl text-fg">
+                {CATEGORY_META[category].guestLabel[locale]}
+              </h2>
+              <div lang={contentLang}>
+                {sectionItems.map((item) => (
+                  <TrackedItem key={item.id} id={item.id} title={item.title} defaultOpen={sectionItems.length === 1}>
+                    {category === "local" && <LocalMeta item={item} locale={locale} />}
+                    {item.body && <RichText text={item.body} />}
+                  </TrackedItem>
+                ))}
+              </div>
+              {category === "about" && amenities.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-medium text-fg-muted">{t.amenities}</h3>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {amenities.map((a) => (
+                      <li key={a} className="rounded-full bg-surface-sunken px-3 py-1 text-sm text-fg">
+                        {AMENITIES[a][locale]}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {category === "about" && gallery.length > 0 && (
+                <ul className="-mx-5 mt-6 flex snap-x gap-2 overflow-x-auto px-5 pb-2">
+                  {gallery.map((photo) => (
+                    <li key={photo.id} className="relative aspect-[4/3] w-64 shrink-0 snap-start overflow-hidden rounded-md bg-surface-sunken">
+                      <Image src={photoUrl(photo.path)} alt={photo.alt ?? ""} fill sizes="16rem" className="object-cover" />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <MissingInfo context={CATEGORY_META[category].guestLabel.nb} />
+            </section>
+          ))}
+
+          {items.length === 0 && (
+            <p className="mt-12 rounded-lg bg-surface-sunken px-5 py-6 text-fg-muted">
+              <Clock className="mb-2 size-5 text-fg-subtle" aria-hidden="true" />
+              {locale === "nb"
+                ? "Verten holder på å fylle inn guiden. Kom gjerne tilbake senere."
+                : "Your host is still filling in the guide. Please check back later."}
+            </p>
+          )}
+
+          {/* ─── Feedback ───────────────────────────────────────── */}
+          <section aria-label={t.rateTitle} className="mt-16 rounded-xl bg-surface-sunken p-6 sm:p-8">
+            <StayRating />
+          </section>
+
+          <footer className="mt-12 grid gap-6 border-t border-border-subtle pt-8 text-sm text-fg-subtle">
+            <p>{t.emergency}</p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p className="inline-flex items-center gap-1.5">
+                {t.madeWith}
+                <LogoMark className="size-4 text-fg-subtle" />
+                <span className="font-medium text-fg-muted">{brand.name}</span>
+              </p>
+              <LanguageSwitch slug={property.slug} locale={locale} preview={preview} />
+            </div>
+          </footer>
+        </main>
+      </div>
+
+      {assistantEnabled && (
+        <Assistant
+          items={items.map((i) => ({ id: i.id, title: i.title }))}
+          hostPhone={property.hostPhone}
+          suggestions={t.suggestions}
+        />
+      )}
+    </GuestProvider>
+  );
+}
+
+function Tile({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface p-4">
+      <p className="flex items-center gap-2 text-sm font-medium text-fg-muted">
+        <span className="text-brand" aria-hidden="true">
+          {icon}
+        </span>
+        {label}
+      </p>
+      <p className="font-display-tight mt-2 text-2xl text-fg">{value}</p>
+    </div>
+  );
+}
+
+function ContactButton({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      className="inline-flex h-11 items-center gap-2 rounded-md border border-border-strong bg-bg px-4 text-sm font-medium text-fg transition-fast transition-colors hover:border-brand"
+    >
+      <span className="text-brand" aria-hidden="true">
+        {icon}
+      </span>
+      {children}
+    </a>
+  );
+}
+
+function LocalMeta({ item, locale }: { item: GuideItem; locale: GuestLocale }) {
+  const t = guestDictionary(locale);
+  const details = item.details as { kind?: string; url?: string | null; address?: string | null };
+  const kind = details.kind && details.kind in LOCAL_KINDS ? LOCAL_KINDS[details.kind as LocalKind][locale] : null;
+  if (!kind && !details.address && !details.url) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {kind && <span className="rounded-full bg-surface-sunken px-2.5 py-0.5 text-fg-muted">{kind}</span>}
+      {details.address && (
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(details.address)}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-brand underline-offset-4 hover:underline"
+        >
+          <MapPin className="size-3.5" aria-hidden="true" /> {t.openInMaps}
+        </a>
+      )}
+      {details.url && (
+        <a
+          href={details.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-brand underline-offset-4 hover:underline"
+        >
+          <ArrowUpRight className="size-3.5" aria-hidden="true" /> {t.website}
+        </a>
+      )}
+    </div>
+  );
+}

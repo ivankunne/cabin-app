@@ -107,3 +107,20 @@
   transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-standard);
 }
+
+/* Share page: print only the QR card. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-card,
+  .print-card * {
+    visibility: visible;
+  }
+  .print-card {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+}

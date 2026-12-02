@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { AccountForm } from "@/components/account/account-form";
+import { PageHeader } from "@/components/layout/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { requireMembership } from "@/lib/auth/dal";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Konto" };
+
+export default function AccountPage() {
+  return (
+    <div className="grid max-w-(--container-form) gap-10">
+      <PageHeader title="Konto og vertskap" />
+      <Suspense fallback={<Skeleton className="h-64" />}>
+        <Account />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Account() {
+  const { user, organizationName, role } = await requireMembership();
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+  return (
+    <>
+      <section className="rounded-lg border border-border bg-surface p-6">
+        <AccountForm fullName={profile?.full_name ?? ""} organizationName={organizationName} canRename={role !== "member"} />
+      </section>
+      <section className="grid gap-2">
+        <h2 className="font-medium text-fg">Innlogging</h2>
+        <p className="text-sm text-fg-muted">
+          Du er logget inn som <strong className="text-fg">{user.email}</strong>.
+        </p>
+        <Link href="/app/account/password" className="text-sm font-medium text-brand underline underline-offset-4">
+          Endre passord
+        </Link>
+      </section>
+    </>
+  );
+}
