@@ -4,8 +4,14 @@ import "server-only";
  * Minimal DeepL client. Only host-written guide content is sent — never guest
  * questions or private notes. Free keys end in ":fx" and use the free API host.
  */
+/**
+ * DeepL runs only on the production deployment, so local development, tests
+ * and preview deployments never spend the monthly character quota. Set
+ * DEEPL_ALLOW_NON_PRODUCTION=1 to override deliberately.
+ */
 export function translationEnabled(): boolean {
-  return Boolean(process.env.DEEPL_API_KEY);
+  if (!process.env.DEEPL_API_KEY) return false;
+  return process.env.VERCEL_ENV === "production" || process.env.DEEPL_ALLOW_NON_PRODUCTION === "1";
 }
 
 const MAX_TEXTS_PER_REQUEST = 50;
