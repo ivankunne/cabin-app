@@ -16,8 +16,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { photos } from "@/assets/photos";
 import { IconBadge } from "@/components/brand/icon-badge";
-import { Logo, LogoMark } from "@/components/brand/logo";
 import { Sprig } from "@/components/brand/sprig";
+import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
@@ -51,6 +51,7 @@ export default function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       <SiteHeader />
       <main>
         <Hero />
@@ -59,36 +60,11 @@ export default function HomePage() {
         <ForGuests />
         <HowItWorks />
         <Places />
+        <Faq />
         <ClosingCta />
       </main>
       <SiteFooter />
     </>
-  );
-}
-
-function SiteHeader() {
-  return (
-    <header className="mx-auto flex max-w-(--container-site) items-center justify-between gap-4 px-(--space-gutter) py-5">
-      <Link href="/" aria-label={`${brand.name} – forside`} className="rounded-sm">
-        <Logo />
-      </Link>
-      <nav aria-label="Hovedmeny" className="flex items-center gap-1 sm:gap-2">
-        <a href="#slik" className="hidden rounded-full px-3 py-2 text-sm text-fg-muted hover:text-fg md:inline">
-          Slik fungerer det
-        </a>
-        <a href="#gjester" className="hidden rounded-full px-3 py-2 text-sm text-fg-muted hover:text-fg md:inline">
-          For gjestene
-        </a>
-        <Button variant="ghost" asChild>
-          <Link href="/login">Logg inn</Link>
-        </Button>
-        <Button asChild>
-          <Link href="/signup">
-            Kom i gang <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
-      </nav>
-    </header>
   );
 }
 
@@ -114,7 +90,7 @@ function Hero() {
             </Link>
           </Button>
           <Button size="lg" variant="outline" asChild>
-            <a href="#slik">Se hvordan det fungerer</a>
+            <Link href={`/stay/${brand.demoSlug}`}>Se en eksempelguide</Link>
           </Button>
         </div>
         <p className="mt-5 text-sm text-fg-subtle">Gratis mens vi er i beta. Ingen kort.</p>
@@ -381,6 +357,81 @@ function Places() {
   );
 }
 
+const FAQ = [
+  {
+    q: "Må gjestene laste ned en app?",
+    a: "Nei. Guiden er en vanlig nettside. Gjestene åpner den med lenken du sender eller QR-koden i hytta – uten app og uten innlogging.",
+  },
+  {
+    q: "Virker guiden uten mobildekning?",
+    a: "Ja. Når en gjest har åpnet guiden én gang, lagres den på telefonen. Dørkode, Wi-Fi og instruksjoner er tilgjengelige selv om dekningen forsvinner, og gjestene kan fortsatt stille spørsmål.",
+  },
+  {
+    q: "Hvordan svarer guiden på spørsmål?",
+    a: "Guiden søker i det du selv har skrevet og svarer med dine egne ord. Står ikke svaret i guiden, sier den ifra i stedet for å gjette – og du ser spørsmålet under Innsikt, så du kan legge til svaret.",
+  },
+  {
+    q: "Hvilke språk støttes?",
+    a: "Guiden vises på norsk, engelsk, tysk, nederlandsk, fransk og spansk. Du skriver på norsk, og teksten oversettes automatisk. Du kan rette oversettelsene selv.",
+  },
+  {
+    q: "Ser gjestene de private notatene mine?",
+    a: "Aldri. Driftsnotater, utkast og forslag du ikke har godkjent er skjult for gjestene – det er sikret i databasen, ikke bare i visningen.",
+  },
+  {
+    q: "Hva koster det?",
+    a: "Hostwell er gratis mens vi er i beta. Kommer det betalte planer, får du beskjed i god tid og velger selv om du vil fortsette.",
+  },
+  {
+    q: "Kan jeg ha flere steder?",
+    a: "Ja. Du kan legge til så mange hytter og feriehus du vil, hver med sin egen guide, lenke og QR-kode.",
+  },
+];
+
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+};
+
+function Faq() {
+  return (
+    <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-(--container-site) scroll-mt-8 px-(--space-gutter) pb-(--space-section)">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
+        <div>
+          <p className="eyebrow">Spørsmål og svar</p>
+          <h2 id="faq-heading" className="font-display-tight mt-4 text-3xl text-brand">
+            Det verter ofte lurer på.
+          </h2>
+          <p className="mt-5 text-fg-muted">
+            Finner du ikke svaret? Skriv til{" "}
+            <a href={`mailto:${brand.contactEmail}`} className="text-brand underline underline-offset-4">
+              {brand.contactEmail}
+            </a>
+            .
+          </p>
+        </div>
+        <div className="divide-y divide-border border-y border-border">
+          {FAQ.map(({ q, a }) => (
+            <details key={q} className="group py-1">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-display text-xl text-fg [&::-webkit-details-marker]:hidden">
+                {q}
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border-strong text-brand transition-transform transition-base group-open:rotate-45"
+                >
+                  +
+                </span>
+              </summary>
+              <p className="pb-5 text-fg-muted">{a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ClosingCta() {
   return (
     <section className="mx-auto max-w-(--container-site) px-(--space-gutter) pb-(--space-section)">
@@ -397,21 +448,5 @@ function ClosingCta() {
         </Button>
       </div>
     </section>
-  );
-}
-
-function SiteFooter() {
-  return (
-    <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-(--container-site) flex-wrap items-center justify-between gap-6 px-(--space-gutter) py-10 text-sm text-fg-subtle">
-        <div className="flex items-center gap-3">
-          <LogoMark className="size-6" />
-          <span>
-            {brand.name} · {brand.tagline}
-          </span>
-        </div>
-        <p>Laget for verter i Norge og Norden.</p>
-      </div>
-    </footer>
   );
 }

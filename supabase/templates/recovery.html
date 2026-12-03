@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Lag nytt passord</title>
+</head>
+<body style="margin:0;padding:0;background:#f7f5ef;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">Lenken er gyldig i en begrenset tid.</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f5ef;">
+  <tr><td align="center" style="padding:40px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+      <tr><td style="padding:0 8px 28px;">
+        <img src="{{ .SiteURL }}/email/hostwell-logo.png" width="180" height="40" alt="Hostwell" style="display:block;border:0;">
+      </td></tr>
+      <tr><td style="background:#fdfcf9;border:1px solid #e4dfd4;border-radius:20px;padding:40px 36px;">
+        <h1 style="margin:0 0 16px;font-family:'DM Serif Display',Georgia,'Times New Roman',serif;font-weight:400;font-size:30px;line-height:1.15;color:#263d35;">Lag et nytt passord</h1>
+        <div style="width:48px;height:2px;background:#899b84;margin:0 0 20px;"></div>
+        <p style="margin:0 0 14px;font-family:Manrope,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#4d5a54;">Vi fikk en forespørsel om å tilbakestille passordet for {{ .Email }}. Klikk på knappen for å velge et nytt.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px;">
+          <tr><td style="border-radius:999px;background:#263d35;">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;font-family:Manrope,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;color:#f7f5ef;text-decoration:none;border-radius:999px;">Velg nytt passord &rarr;</a>
+          </td></tr>
+        </table>
+        <p style="margin:24px 0 0;font-family:Manrope,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#56625c;">Virker ikke knappen? Kopier lenken inn i nettleseren:<br><a href="{{ .ConfirmationURL }}" style="color:#263d35;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+      </td></tr>
+      <tr><td style="padding:24px 8px 0;font-family:Manrope,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#56625c;">
+        Ba du ikke om dette? Da kan du trygt se bort fra e-posten – passordet ditt er uendret.<br>
+        <em style="font-family:'DM Serif Display',Georgia,serif;font-size:15px;color:#8a5039;">Gjestfrihet, gjort enkelt.</em>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

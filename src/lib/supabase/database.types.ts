@@ -305,6 +305,28 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["guest_events"]["Insert"]>;
         Relationships: [];
       };
+      host_feedback: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          organization_id: string | null;
+          email: string | null;
+          message: string;
+          page: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          organization_id?: string | null;
+          email?: string | null;
+          message: string;
+          page?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["host_feedback"]["Insert"]>;
+        Relationships: [];
+      };
       knowledge_translations: {
         Row: {
           item_id: string;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountMenu } from "./account-menu";
+import { FeedbackButton } from "./feedback-button";
 import { NavLink } from "./nav-link";
 import { SidebarProperties } from "./sidebar-properties";
 
@@ -25,7 +26,8 @@ export function SidebarContent() {
           </Suspense>
         </div>
       </nav>
-      <div className="mt-auto">
+      <div className="mt-auto grid gap-2">
+        <FeedbackButton />
         <Suspense fallback={<Skeleton className="h-12" />}>
           <AccountMenu />
         </Suspense>

@@ -362,3 +362,23 @@ describe("assistant learning, feedback, media and locales", () => {
     });
   });
 });
+
+describe("host feedback", () => {
+  it("lets hosts send feedback as themselves, but never read anyone's", async () => {
+    await asUser(db, alice.userId, async (tx) => {
+      await tx.query(`insert into public.host_feedback (user_id, organization_id, message) values ($1, $2, 'Flott!')`, [
+        alice.userId,
+        alice.orgId,
+      ]);
+      await expect(tx.query(`select * from public.host_feedback`)).rejects.toThrow(/permission denied/);
+    });
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(`insert into public.host_feedback (user_id, organization_id, message) values ($1, $2, 'Spoof')`, [
+          alice.userId,
+          alice.orgId,
+        ]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});

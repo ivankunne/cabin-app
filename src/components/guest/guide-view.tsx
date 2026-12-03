@@ -58,6 +58,14 @@ export function GuideView({
         <div className="bg-warning-soft px-4 py-2 text-center text-sm font-medium text-warning">{t.previewBanner}</div>
       )}
       <OfflineBanner />
+      {property.slug === brand.demoSlug && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand px-4 py-2.5 text-center text-sm text-on-brand">
+          <span>{t.demoBanner}</span>
+          <a href="/signup" className="font-semibold underline underline-offset-4 hover:no-underline">
+            {t.demoCta} →
+          </a>
+        </div>
+      )}
       <div lang={locale} className="min-h-dvh pb-32">
         <header className="mx-auto flex max-w-(--container-guide) items-center justify-end px-5 pt-4">
           <LanguageSwitch slug={property.slug} locale={locale} preview={preview} />

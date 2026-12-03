@@ -14,6 +14,17 @@ export default function SignupPage() {
       <div className="mt-8">
         <SignupForm />
       </div>
+      <p className="mt-4 text-xs text-fg-subtle">
+        Ved å opprette en konto godtar du{" "}
+        <Link href="/vilkar" className="underline underline-offset-4 hover:text-fg">
+          vilkårene
+        </Link>{" "}
+        og bekrefter at du har lest{" "}
+        <Link href="/personvern" className="underline underline-offset-4 hover:text-fg">
+          personvernerklæringen
+        </Link>
+        .
+      </p>
       <p className="mt-8 text-sm text-fg-muted">
         Har du allerede en konto?{" "}
         <Link href="/login" className="font-medium text-brand underline underline-offset-4">
