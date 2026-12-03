@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AccountForm } from "@/components/account/account-form";
+import { DeleteAccount } from "@/components/account/delete-account";
+import { EmailForm } from "@/components/account/email-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireMembership } from "@/lib/auth/dal";
@@ -29,15 +31,20 @@ async function Account() {
       <section className="rounded-lg border border-border bg-surface p-6">
         <AccountForm fullName={profile?.full_name ?? ""} organizationName={organizationName} canRename={role !== "member"} />
       </section>
+      <section className="grid gap-4 rounded-lg border border-border bg-surface p-6">
+        <h2 className="font-medium text-fg">E-postadresse</h2>
+        <EmailForm currentEmail={user.email} />
+      </section>
       <section className="grid gap-2">
-        <h2 className="font-medium text-fg">Innlogging</h2>
+        <h2 className="font-medium text-fg">Passord</h2>
         <p className="text-sm text-fg-muted">
-          Du er logget inn som <strong className="text-fg">{user.email}</strong>.
+          Har du glemt passordet, kan du også be om en lenke fra innloggingssiden.
         </p>
         <Link href="/app/account/password" className="text-sm font-medium text-brand underline underline-offset-4">
           Endre passord
         </Link>
       </section>
+      <DeleteAccount email={user.email} />
     </>
   );
 }

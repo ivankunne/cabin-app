@@ -13,6 +13,7 @@ import { GuestProvider } from "./guest-context";
 import { ItemLink } from "./item-link";
 import { LanguageSwitch } from "./language-switch";
 import { MissingInfo } from "./missing-info";
+import { OfflineBanner, SavedOfflineNote } from "./offline-status";
 import { RichText } from "./rich-text";
 import { StayRating } from "./stay-rating";
 import { TrackedItem } from "./tracked-item";
@@ -56,6 +57,7 @@ export function GuideView({
       {preview && (
         <div className="bg-warning-soft px-4 py-2 text-center text-sm font-medium text-warning">{t.previewBanner}</div>
       )}
+      <OfflineBanner />
       <div lang={locale} className="min-h-dvh pb-32">
         <header className="mx-auto flex max-w-(--container-guide) items-center justify-end px-5 pt-4">
           <LanguageSwitch slug={property.slug} locale={locale} preview={preview} />
@@ -191,6 +193,16 @@ export function GuideView({
                       defaultOpen={sectionItems.length === 1}
                     >
                       {category === "local" && <LocalMeta item={item} locale={locale} />}
+                      {item.image && (
+                        <Image
+                          src={photoUrl(item.image.path)}
+                          alt={item.image.alt ?? ""}
+                          width={item.image.width ?? 1200}
+                          height={item.image.height ?? 900}
+                          sizes="(min-width: 42rem) 40rem, 100vw"
+                          className="mb-4 h-auto w-full rounded-md bg-surface-sunken"
+                        />
+                      )}
                       {shown.body && <RichText text={shown.body} />}
                     </TrackedItem>
                   );
@@ -236,6 +248,7 @@ export function GuideView({
           </section>
 
           <footer className="mt-12 grid gap-6 border-t border-border-subtle pt-8 text-sm text-fg-subtle">
+            <SavedOfflineNote />
             {anyTranslated && <p>{t.translatedNotice}</p>}
             <p>{t.emergency}</p>
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -244,13 +257,14 @@ export function GuideView({
                 <LogoMark className="size-4 text-fg-subtle" />
                 <span className="font-medium text-fg-muted">{brand.name}</span>
               </p>
-              <LanguageSwitch slug={property.slug} locale={locale} preview={preview} />
+              <LanguageSwitch slug={property.slug} locale={locale} preview={preview} placement="up" />
             </div>
           </footer>
         </main>
       </div>
 
       <Assistant
+        guide={guide}
         items={items.map((i) => ({ id: i.id, title: show(i).title }))}
         hostPhone={property.hostPhone}
         suggestions={t.suggestions}

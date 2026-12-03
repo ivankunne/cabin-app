@@ -36,12 +36,14 @@ export function KnowledgeBoard({
   suggestionCount,
   translationEnabled,
   untranslatedCount,
+  organizationId,
 }: {
   propertyId: string;
   items: BoardItem[];
   suggestionCount: number;
   translationEnabled: boolean;
   untranslatedCount: number;
+  organizationId: string;
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ item: BoardItem | null; category: KnowledgeCategory } | null>(null);
@@ -145,8 +147,8 @@ export function KnowledgeBoard({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 py-3 text-sm">
             <span className="flex items-center gap-2 text-fg">
               <Languages className="size-4 text-brand" aria-hidden="true" />
-              {untranslatedCount} {untranslatedCount === 1 ? "punkt mangler" : "punkter mangler"} engelsk versjon – gjestene
-              ser den norske teksten.
+              {untranslatedCount} {untranslatedCount === 1 ? "punkt mangler" : "punkter mangler"} oversettelse – utenlandske
+              gjester ser den norske teksten.
             </span>
             <Button
               size="sm"
@@ -155,7 +157,7 @@ export function KnowledgeBoard({
               onClick={() =>
                 startTranslating(async () => {
                   const result = await translateMissing(propertyId);
-                  if (result.ok) toast.success(`${result.data.translated} punkter oversatt til engelsk`);
+                  if (result.ok) toast.success("Guiden er oversatt til engelsk, tysk, nederlandsk, fransk og spansk");
                   else toast.error(result.message);
                 })
               }
@@ -270,6 +272,7 @@ export function KnowledgeBoard({
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
         translationEnabled={translationEnabled}
+        organizationId={organizationId}
       />
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>

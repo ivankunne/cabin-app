@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo } from "react";
+import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 
 /**
@@ -28,6 +28,8 @@ type GuestContextValue = {
   preview: boolean;
   getSessionId: () => string;
   track: (type: "open_section" | "copy_wifi" | "open_assistant" | "call_host", target?: string) => void;
+  /** The guide has been stored on this device for offline use. */
+  savedOffline: boolean;
 };
 
 const GuestContext = createContext<GuestContextValue | null>(null);
@@ -43,7 +45,7 @@ export function GuestProvider({
   preview: boolean;
   children: React.ReactNode;
 }) {
-  const value = useMemo<GuestContextValue>(() => {
+  const base = useMemo<Omit<GuestContextValue, "savedOffline">>(() => {
     let sessionId: string | null = null;
     const getSessionId = () => (sessionId ??= readSessionId());
     const send = (type: string, target?: string) => {
@@ -57,6 +59,9 @@ export function GuestProvider({
     return { slug, locale, preview, getSessionId, track: send };
   }, [slug, locale, preview]);
 
+  const savedOffline = useOfflineGuide(preview);
+  const value = useMemo<GuestContextValue>(() => ({ ...base, savedOffline }), [base, savedOffline]);
+
   // One "view" per session per day.
   useEffect(() => {
     if (preview) return;
@@ -67,9 +72,9 @@ export function GuestProvider({
     } catch {
       // storage unavailable — still count the view
     }
-    const body = JSON.stringify({ sessionId: value.getSessionId(), type: "view" });
+    const body = JSON.stringify({ sessionId: base.getSessionId(), type: "view" });
     navigator.sendBeacon?.(`/api/guest/${slug}/events`, new Blob([body], { type: "application/json" }));
-  }, [slug, preview, value]);
+  }, [slug, preview, base]);
 
   return <GuestContext value={value}>{children}</GuestContext>;
 }
@@ -78,4 +83,55 @@ export function useGuest() {
   const ctx = use(GuestContext);
   if (!ctx) throw new Error("useGuest must be used inside GuestProvider");
   return ctx;
+}
+
+/**
+ * Registers the service worker that keeps the guide usable without network,
+ * and hands it everything this page already loaded (so even the first visit
+ * is saved). Returns true once the guide is stored on the device.
+ */
+function useOfflineGuide(preview: boolean): boolean {
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (preview || !("serviceWorker" in navigator)) return;
+    let cancelled = false;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === "guide-cached" && !cancelled) setSaved(Boolean(event.data.ok));
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => {
+        const assets = performance
+          .getEntriesByType("resource")
+          .map((entry) => entry.name)
+          .filter((name) => /\/_next\/(static|image)|\/storage\/v1\/object\/public\//.test(name));
+        registration.active?.postMessage({ type: "cache-guide", page: location.href, assets });
+      })
+      .catch((error) => console.warn("Offline support unavailable", error));
+    return () => {
+      cancelled = true;
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+    };
+  }, [preview]);
+  return saved;
+}
+
+function subscribeOnline(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+/** Live online/offline status (always "online" during server rendering). */
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  );
 }

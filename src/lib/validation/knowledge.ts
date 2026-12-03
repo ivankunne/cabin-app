@@ -24,6 +24,16 @@ export const knowledgeItemSchema = z
     status: z.enum(["draft", "published"]).default("published"),
     isFeatured: z.boolean().default(false),
     details: z.record(z.string(), z.unknown()).default({}),
+    /** undefined = leave the photo as is; null = remove it. */
+    image: z
+      .object({
+        path: z.string().max(300),
+        alt: optionalText(300),
+        width: z.number().int().positive().max(20000),
+        height: z.number().int().positive().max(20000),
+      })
+      .nullable()
+      .optional(),
   })
   .transform((item, ctx) => {
     // The private area is always private, regardless of what the form sent.

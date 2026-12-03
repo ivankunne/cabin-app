@@ -46,6 +46,16 @@ export const guestGuideSchema = z.object({
       body: z.string(),
       details: z.record(z.string(), z.unknown()),
       featured: z.boolean(),
+      aliases: z.array(z.string()).optional().default([]),
+      image: z
+        .object({
+          path: z.string(),
+          alt: z.string().nullable(),
+          width: z.number().nullable(),
+          height: z.number().nullable(),
+        })
+        .nullable()
+        .optional(),
       translation: z.object({ title: z.string(), body: z.string() }).nullable().optional(),
     }),
   ),

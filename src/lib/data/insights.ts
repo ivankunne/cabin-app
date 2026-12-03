@@ -53,7 +53,7 @@ export const getInsights = cache(async (propertyId: string) => {
   const [questions, feedback, events, items] = await Promise.all([
     supabase
       .from("guest_questions")
-      .select("id, question, outcome, source_item_ids, created_at")
+      .select("id, question, answer, outcome, source_item_ids, resolved_item_id, helpful, created_at")
       .eq("property_id", propertyId)
       .gte("created_at", from)
       .order("created_at", { ascending: false })
@@ -71,7 +71,11 @@ export const getInsights = cache(async (propertyId: string) => {
       .eq("property_id", propertyId)
       .gte("created_at", from)
       .limit(ROW_LIMIT * 5),
-    supabase.from("knowledge_items").select("id, title, category").eq("property_id", propertyId),
+    supabase
+      .from("knowledge_items")
+      .select("id, title, category, status, visibility")
+      .eq("property_id", propertyId)
+      .order("position", { ascending: true }),
   ]);
   for (const r of [questions, feedback, events, items]) if (r.error) throw r.error;
 
@@ -87,13 +91,20 @@ export const getInsights = cache(async (propertyId: string) => {
     if (!key) continue;
     const g = groups.get(key) ?? { text: q.question, count: 0, unanswered: 0, lastAt: q.created_at };
     g.count += 1;
-    if (q.outcome === "unknown") g.unanswered += 1;
+    if (q.outcome === "unknown" && !q.resolved_item_id) g.unanswered += 1;
     groups.set(key, g);
   }
   const topQuestions = [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 8);
 
   // Gaps: questions the guide could not answer, newest first.
-  const unanswered = questionRows.filter((q) => q.outcome === "unknown").slice(0, 12);
+  const unanswered = questionRows.filter((q) => q.outcome === "unknown" && !q.resolved_item_id).slice(0, 12);
+
+  // Answers guests rated.
+  const rated = questionRows.filter((q) => q.helpful !== null);
+  const notHelpful = questionRows
+    .filter((q) => q.helpful === false)
+    .slice(0, 10)
+    .map((q) => ({ ...q, sourceTitle: q.source_item_ids[0] ? itemTitles.get(q.source_item_ids[0])?.title ?? null : null }));
 
   // Knowledge that actually answered guests.
   const sourceCounts = new Map<string, number>();
@@ -131,7 +142,9 @@ export const getInsights = cache(async (propertyId: string) => {
     totals: {
       questions: questionRows.length,
       answered: questionRows.filter((q) => q.outcome === "answered").length,
-      unanswered: questionRows.filter((q) => q.outcome === "unknown").length,
+      unanswered: questionRows.filter((q) => q.outcome === "unknown" && !q.resolved_item_id).length,
+      rated: rated.length,
+      helpful: rated.filter((q) => q.helpful).length,
       guideVisits: viewSessions.size,
       feedback: feedbackRows.length,
       ratings: ratings.length,
@@ -140,6 +153,10 @@ export const getInsights = cache(async (propertyId: string) => {
       ratings.length >= 3 ? ratings.reduce((s, r) => s + (r.rating ?? 0), 0) / ratings.length : null,
     topQuestions,
     unanswered,
+    notHelpful,
+    linkableItems: (items.data ?? [])
+      .filter((i) => i.status === "published" && i.visibility === "guest" && i.category !== "operations")
+      .map((i) => ({ id: i.id, title: i.title })),
     mostUsedKnowledge,
     topSections,
     openReports,

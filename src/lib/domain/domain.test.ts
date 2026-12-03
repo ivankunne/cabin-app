@@ -29,8 +29,17 @@ describe("resolveGuestLocale", () => {
     expect(resolveGuestLocale(undefined, "nn-NO,en;q=0.5")).toBe("nb");
     expect(resolveGuestLocale(undefined, "no")).toBe("nb");
   });
+  it("supports German, Dutch, French and Spanish; Swedes and Danes get Norwegian", () => {
+    expect(resolveGuestLocale(undefined, "de-DE,de;q=0.9")).toBe("de");
+    expect(resolveGuestLocale(undefined, "nl-NL")).toBe("nl");
+    expect(resolveGuestLocale(undefined, "fr-FR,en;q=0.5")).toBe("fr");
+    expect(resolveGuestLocale(undefined, "es")).toBe("es");
+    expect(resolveGuestLocale(undefined, "sv-SE,en;q=0.5")).toBe("nb");
+  });
+
   it("falls back to English for everyone else, respecting q-values", () => {
-    expect(resolveGuestLocale(undefined, "de-DE,de;q=0.9")).toBe("en");
+    expect(resolveGuestLocale(undefined, "it-IT,pl;q=0.9")).toBe("en");
+    expect(resolveGuestLocale(undefined, "it-IT,de;q=0.9")).toBe("de");
     expect(resolveGuestLocale(undefined, "en;q=0.4,nb;q=0.8")).toBe("nb");
     expect(resolveGuestLocale(undefined, null)).toBe("en");
   });

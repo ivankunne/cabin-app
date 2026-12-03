@@ -1,9 +1,11 @@
 "use client";
 
-import { ArrowUp, BookOpen, Check, Loader2, MessageCircle, Phone } from "lucide-react";
+import { ArrowUp, BookOpen, Check, Loader2, MessageCircle, Phone, ThumbsDown, ThumbsUp, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { answerFromGuide } from "@/lib/assistant/engine";
 import type { AskResponse } from "@/lib/assistant/schema";
+import type { GuestGuide } from "@/lib/domain/guide";
 import { guestDictionary } from "@/lib/i18n/guest-dictionary";
 import { cn } from "@/lib/utils";
 import { useGuest } from "./guest-context";
@@ -14,15 +16,22 @@ type Turn = {
   answer?: string;
   status?: AskResponse["status"];
   sourceIds?: string[];
+  partial?: boolean;
   error?: "rate" | "down";
   reported?: boolean;
+  /** Answered on the device because the network was unavailable. */
+  offline?: boolean;
+  rated?: boolean;
 };
 
 export function Assistant({
+  guide,
   items,
   hostPhone,
   suggestions,
 }: {
+  /** The guide as shown to this guest — lets the assistant answer offline. */
+  guide: GuestGuide;
   items: { id: string; title: string }[];
   hostPhone: string | null;
   suggestions: string[];
@@ -61,12 +70,25 @@ export function Assistant({
         return;
       }
       const result = (await res.json()) as AskResponse;
-      updateTurn(id, { answer: result.answer, status: result.status, sourceIds: result.sourceIds });
+      updateTurn(id, { answer: result.answer, status: result.status, sourceIds: result.sourceIds, partial: result.partial });
     } catch {
-      updateTurn(id, { error: "down" });
+      // No network (e.g. poor coverage at the cabin): answer on the device
+      // from the saved guide. Same engine, same data, just not logged.
+      const local = answerFromGuide(guide, text, locale);
+      updateTurn(id, { ...local, offline: true });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const rate = async (turn: Turn, helpful: boolean) => {
+    updateTurn(turn.id, { rated: true });
+    if (preview || turn.offline) return;
+    await fetch(`/api/guest/${slug}/rate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ questionId: turn.id, sessionId: getSessionId(), helpful }),
+    }).catch(() => undefined);
   };
 
   const reportMissing = async (turn: Turn) => {
@@ -157,9 +179,14 @@ export function Assistant({
                       ) : answer ? (
                         <div className="rounded-2xl rounded-bl-sm border border-border-subtle bg-surface px-4 py-3">
                           <p className="text-md whitespace-pre-line text-fg">{answer}</p>
+                          {turn.offline && (
+                            <p className="mt-2 flex items-center gap-1.5 text-xs text-fg-subtle">
+                              <WifiOff className="size-3" aria-hidden="true" /> {t.offlineAnswer}
+                            </p>
+                          )}
                           {!streaming && turn.sourceIds && turn.sourceIds.length > 0 && (
                             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-3">
-                              <span className="text-xs text-fg-subtle">{t.fromGuide}:</span>
+                              <span className="text-xs text-fg-subtle">{turn.partial ? `${t.showAll}:` : `${t.fromGuide}:`}</span>
                               {turn.sourceIds
                                 .filter((id) => titles.has(id))
                                 .map((id) => (
@@ -179,6 +206,32 @@ export function Assistant({
                         <p className="flex items-center gap-2 px-1 text-sm text-fg-subtle">
                           <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t.thinking}
                         </p>
+                      )}
+
+                      {!streaming && turn.status === "answered" && !turn.offline && (
+                        <div className="mt-2 flex items-center gap-2 px-1 text-sm text-fg-subtle">
+                          {turn.rated ? (
+                            <span role="status">{t.helpfulThanks}</span>
+                          ) : (
+                            <>
+                              <span>{t.helpful}</span>
+                              <button
+                                type="button"
+                                onClick={() => rate(turn, true)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border bg-surface px-3 text-fg hover:border-brand"
+                              >
+                                <ThumbsUp className="size-3.5" aria-hidden="true" /> {t.helpfulYes}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => rate(turn, false)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border bg-surface px-3 text-fg hover:border-brand"
+                              >
+                                <ThumbsDown className="size-3.5" aria-hidden="true" /> {t.helpfulNo}
+                              </button>
+                            </>
+                          )}
+                        </div>
                       )}
 
                       {!streaming && (turn.status === "unknown" || turn.error) && (

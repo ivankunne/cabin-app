@@ -9,6 +9,7 @@ const item = (id: string, category: GuestGuide["items"][number]["category"], tit
   body,
   details,
   featured: false,
+  aliases: [] as string[],
 });
 
 const guide: GuestGuide = {
@@ -41,7 +42,12 @@ const guide: GuestGuide = {
     item("sauna", "home", "Badstue", "1. Slå på bryteren bak døra\n2. Vent ca. 45 minutter"),
     item("fire", "home", "Peis", "Åpne spjeldet helt før dere tenner. Bjørkeved ligger i boden."),
     item("rules", "rules", "Husregler", "- Ingen røyking innendørs\n- Hund er velkommen etter avtale"),
-    item("leave", "departure", "Før dere drar", "- Ta ut søppel til containeren ved bommen\n- Kjør oppvaskmaskinen"),
+    item(
+      "leave",
+      "departure",
+      "Før dere drar",
+      "- Ta ut søppel til containeren ved bommen\n- Kjør oppvaskmaskinen\n- Skru ned varmen til 16 grader\n- Legg nøkkelen i nøkkelboksen",
+    ),
     item("cafe", "local", "Kafé Skarvet", "Hyggelig kafé med god kanelbolle.", { kind: "cafe" }),
     item("safety", "safety", "Nødinfo", "Brannslukker står i gangen. Legevakt i Gol."),
   ],
@@ -124,6 +130,49 @@ describe("answerFromGuide", () => {
     expect(answerFromGuide(withRules, "Can we bring our dog?", "en").sourceIds[0]).toBe("rules");
     // Norwegian guests still get the host's original words.
     expect(answerFromGuide(translated, "Hvordan fungerer badstuen?", "nb").answer).toContain("Slå på bryteren");
+  });
+
+  it("answers with the relevant lines instead of the whole entry", () => {
+    const result = ask("Hvor kaster vi søppel?");
+    expect(result.sourceIds[0]).toBe("leave");
+    expect(result.partial).toBe(true);
+    expect(result.answer).toContain("søppel");
+    expect(result.answer).not.toContain("oppvaskmaskinen");
+  });
+
+  it("keeps numbered steps together", () => {
+    const result = ask("Hvordan fungerer badstuen?");
+    expect(result.partial).toBe(false);
+    expect(result.answer).toContain("45 minutter");
+  });
+
+  it("learns from phrasings the host linked to an entry", () => {
+    const question = "Er det lov å ta med firbeinte venner?";
+    expect(ask(question).status).toBe("unknown");
+    const learned: GuestGuide = {
+      ...guide,
+      items: guide.items.map((i) => (i.id === "rules" ? { ...i, aliases: [question] } : i)),
+    };
+    const result = answerFromGuide(learned, question, "nb");
+    expect(result.sourceIds[0]).toBe("rules");
+    // Small variations in punctuation/case still match.
+    expect(answerFromGuide(learned, "er det lov å ta med firbeinte venner", "nb").sourceIds[0]).toBe("rules");
+  });
+
+  it.each([
+    ["de", "Wo können wir parken?", "park"],
+    ["de", "Wie funktioniert die Sauna?", "sauna"],
+    ["fr", "Où pouvons-nous nous garer ?", "park"],
+    ["nl", "Mogen we de hond meenemen?", "rules"],
+    ["es", "¿Dónde tiramos la basura?", "leave"],
+  ] as const)("understands %s: %s", (locale, question, expected) => {
+    expect(answerFromGuide(guide, question, locale).sourceIds[0]).toBe(expected);
+  });
+
+  it("gives fixed answers in the guest's language", () => {
+    expect(answerFromGuide(guide, "Wie lautet das WLAN-Passwort?", "de").answer).toContain("Passwort: tyttebaer42");
+    expect(answerFromGuide(guide, "¿Cuál es la contraseña del wifi?", "es").answer).toContain("Contraseña: tyttebaer42");
+    expect(answerFromGuide(guide, "Quand est le départ ?", "fr").answer).toContain("avant 11:00");
   });
 
   it("only knows what it is given — no private notes exist in its input", () => {

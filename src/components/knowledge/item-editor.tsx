@@ -1,7 +1,11 @@
 "use client";
 
-import { Eye, EyeOff, Languages, Loader2, Lock } from "lucide-react";
+import { Eye, EyeOff, ImagePlus, Languages, Loader2, Lock, MessageCircleQuestion, X } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { resizeImage } from "@/lib/client/files";
+import { PHOTO_BUCKET, photoUrl } from "@/lib/storage";
+import { createClient as createBrowserClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { describedBy, Field } from "@/components/form/field";
 import { FormAlert } from "@/components/form/form-alert";
@@ -21,7 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { saveKnowledgeItem } from "@/lib/actions/knowledge";
+import { removeQuestionAlias, saveKnowledgeItem } from "@/lib/actions/knowledge";
+import { TRANSLATION_LOCALE_LABELS, TRANSLATION_LOCALES, type TranslationLocale } from "@/lib/translation/locales";
 import {
   CATEGORY_META,
   HOST_CATEGORY_ORDER,
@@ -43,7 +48,11 @@ export type EditableItem = {
   details: { kind?: string; url?: string | null; address?: string | null } | null;
   source?: "host" | "ai" | "import";
   source_excerpt?: string | null;
-  translation?: { title: string; body: string; origin: "machine" | "host"; stale: boolean } | null;
+  translations?: Partial<
+    Record<TranslationLocale, { title: string; body: string; origin: "machine" | "host"; stale: boolean }>
+  >;
+  question_aliases?: string[];
+  image?: { path: string; alt: string | null; width: number | null; height: number | null } | null;
 };
 
 type FormState = {
@@ -78,6 +87,8 @@ export function ItemEditor({
   open,
   onOpenChange,
   translationEnabled = false,
+  afterSave,
+  organizationId,
 }: {
   propertyId: string;
   /** null = create new. */
@@ -87,6 +98,10 @@ export function ItemEditor({
   onOpenChange: (open: boolean) => void;
   /** Whether automatic (DeepL) translation is configured. */
   translationEnabled?: boolean;
+  /** Runs after a successful save, with the saved item's id. */
+  afterSave?: (id: string) => Promise<void> | void;
+  /** Enables photo upload (photos are stored under the organisation's folder). */
+  organizationId?: string;
 }) {
   // Every close path (X, Escape, overlay, Cancel) is guarded against losing edits.
   const dirtyRef = useRef(false);
@@ -113,6 +128,8 @@ export function ItemEditor({
               defaultCategory={defaultCategory}
               dirtyRef={dirtyRef}
               translationEnabled={translationEnabled}
+              afterSave={afterSave}
+              organizationId={organizationId}
               onCancel={requestClose}
               onSaved={forceClose}
             />
@@ -141,6 +158,8 @@ function EditorForm({
   defaultCategory,
   dirtyRef,
   translationEnabled,
+  afterSave,
+  organizationId,
   onCancel,
   onSaved,
 }: {
@@ -149,6 +168,8 @@ function EditorForm({
   defaultCategory: KnowledgeCategory;
   dirtyRef: React.RefObject<boolean>;
   translationEnabled: boolean;
+  afterSave?: (id: string) => Promise<void> | void;
+  organizationId?: string;
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -158,11 +179,25 @@ function EditorForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const initialEnglish = { title: item?.translation?.title ?? "", body: item?.translation?.body ?? "" };
-  const [english, setEnglish] = useState(initialEnglish);
-  const englishTouched = english.title !== initialEnglish.title || english.body !== initialEnglish.body;
+  const initialTranslations = Object.fromEntries(
+    TRANSLATION_LOCALES.map((l) => [l, { title: item?.translations?.[l]?.title ?? "", body: item?.translations?.[l]?.body ?? "" }]),
+  ) as Record<TranslationLocale, { title: string; body: string }>;
+  const [translations, setTranslations] = useState(initialTranslations);
+  const [translationLocale, setTranslationLocale] = useState<TranslationLocale>("en");
+  const touchedTranslations = TRANSLATION_LOCALES.filter(
+    (l) =>
+      translations[l].title !== initialTranslations[l].title || translations[l].body !== initialTranslations[l].body,
+  );
+  const current = translations[translationLocale];
+  const setCurrent = (patch: Partial<{ title: string; body: string }>) =>
+    setTranslations((prev) => ({ ...prev, [translationLocale]: { ...prev[translationLocale], ...patch } }));
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial) || englishTouched;
+  const initialImage = item?.image ?? null;
+  const [image, setImage] = useState(initialImage);
+  const imageTouched = JSON.stringify(image) !== JSON.stringify(initialImage);
+
+  const dirty =
+    JSON.stringify(form) !== JSON.stringify(initial) || touchedTranslations.length > 0 || imageTouched;
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty, dirtyRef]);
@@ -187,15 +222,21 @@ function EditorForm({
         isFeatured: form.isFeatured,
         details:
           form.category === "local" ? { kind: form.localKind, url: form.url, address: form.address } : {},
+        ...(imageTouched && {
+          image: image && image.width && image.height ? { ...image, width: image.width, height: image.height } : null,
+        }),
         },
-        // Only send English when the host wrote or corrected it themselves.
-        englishTouched && english.title.trim() ? english : undefined,
+        // Only languages the host wrote or corrected themselves; the rest is machine-translated.
+        touchedTranslations
+          .filter((l) => translations[l].title.trim())
+          .map((l) => ({ locale: l, ...translations[l] })),
       );
       if (!result.ok) {
         setErrors(result.fieldErrors ?? {});
         setMessage(result.message);
         return;
       }
+      await afterSave?.(result.data.id);
       toast.success(
         isSuggestion ? "Forslaget er godkjent" : status === "published" ? "Lagret i guiden" : "Lagret som utkast",
       );
@@ -278,6 +319,19 @@ function EditorForm({
             />
           </Field>
 
+          {organizationId && (
+            <EntryPhoto
+              organizationId={organizationId}
+              propertyId={propertyId}
+              image={image}
+              onChange={setImage}
+            />
+          )}
+
+          {item?.id && (item.question_aliases?.length ?? 0) > 0 && (
+            <LearnedQuestions itemId={item.id} initial={item.question_aliases ?? []} />
+          )}
+
           {form.category === "local" && (
             <div className="grid gap-5 rounded-md border border-border-subtle p-4">
               <Field id={`${uid}-kind`} label="Type">
@@ -355,39 +409,65 @@ function EditorForm({
           )}
 
           {!isSuggestion && !isPrivateArea && form.visibility === "guest" && (
-            <details className="group rounded-md border border-border-subtle" open={Boolean(item?.translation?.stale)}>
+            <details
+              className="group rounded-md border border-border-subtle"
+              open={TRANSLATION_LOCALES.some((l) => item?.translations?.[l]?.stale)}
+            >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
                 <span className="flex items-center gap-2 font-medium text-fg">
-                  <Languages className="size-4 text-brand" aria-hidden="true" /> Engelsk versjon
+                  <Languages className="size-4 text-brand" aria-hidden="true" /> Oversettelser
                 </span>
                 <span className="text-xs text-fg-subtle">
-                  {englishStatus(item?.translation ?? null, translationEnabled, form.title !== initial.title || form.body !== initial.body)}
+                  {translationsSummary(item?.translations, translationEnabled, form.title !== initial.title || form.body !== initial.body)}
                 </span>
               </summary>
               <div className="grid gap-4 border-t border-border-subtle px-4 py-4">
                 <p className="text-sm text-fg-subtle">
-                  Vises for gjester med engelsk språk, og brukes når de spør på engelsk.
+                  Vises for gjester som bruker guiden på andre språk, og brukes når de stiller spørsmål.
                   {translationEnabled
                     ? " Lages automatisk når du lagrer – rett gjerne opp her."
-                    : " Automatisk oversettelse er ikke aktivert, men du kan skrive den selv."}
+                    : " Automatisk oversettelse er ikke aktivert, men du kan skrive dem selv."}
                 </p>
-                <Field id={`${uid}-en-title`} label="Tittel (engelsk)">
+                <div role="tablist" aria-label="Språk" className="flex flex-wrap gap-1.5">
+                  {TRANSLATION_LOCALES.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      role="tab"
+                      aria-selected={l === translationLocale}
+                      onClick={() => setTranslationLocale(l)}
+                      className={cn(
+                        "rounded-full border px-3 py-1 text-sm transition-fast transition-colors",
+                        l === translationLocale
+                          ? "border-brand bg-brand text-on-brand"
+                          : "border-border text-fg hover:border-brand",
+                      )}
+                    >
+                      {TRANSLATION_LOCALE_LABELS[l]}
+                      {item?.translations?.[l]?.stale && <span className="sr-only"> (utdatert)</span>}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-fg-subtle">
+                  {localeStatus(item?.translations?.[translationLocale], translationEnabled)}
+                </p>
+                <Field id={`${uid}-tr-title`} label={`Tittel (${TRANSLATION_LOCALE_LABELS[translationLocale].toLowerCase()})`}>
                   <Input
-                    id={`${uid}-en-title`}
-                    value={english.title}
+                    id={`${uid}-tr-title`}
+                    value={current.title}
                     maxLength={300}
-                    lang="en"
-                    onChange={(e) => setEnglish((prev) => ({ ...prev, title: e.target.value }))}
+                    lang={translationLocale}
+                    onChange={(e) => setCurrent({ title: e.target.value })}
                   />
                 </Field>
-                <Field id={`${uid}-en-body`} label="Forklaring (engelsk)">
+                <Field id={`${uid}-tr-body`} label={`Forklaring (${TRANSLATION_LOCALE_LABELS[translationLocale].toLowerCase()})`}>
                   <Textarea
-                    id={`${uid}-en-body`}
-                    value={english.body}
+                    id={`${uid}-tr-body`}
+                    value={current.body}
                     rows={6}
                     maxLength={16000}
-                    lang="en"
-                    onChange={(e) => setEnglish((prev) => ({ ...prev, body: e.target.value }))}
+                    lang={translationLocale}
+                    onChange={(e) => setCurrent({ body: e.target.value })}
                   />
                 </Field>
               </div>
@@ -431,13 +511,150 @@ function EditorForm({
   );
 }
 
-function englishStatus(
-  translation: EditableItem["translation"],
+function localeStatus(
+  translation: { origin: "machine" | "host"; stale: boolean } | undefined,
+  enabled: boolean,
+): string {
+  if (!translation) return enabled ? "Lages automatisk når du lagrer." : "Ikke oversatt ennå.";
+  if (translation.stale) return enabled ? "Utdatert – oppdateres når du lagrer." : "Utdatert – den norske teksten er endret.";
+  return translation.origin === "host" ? "Skrevet av deg." : "Oversatt automatisk.";
+}
+
+function translationsSummary(
+  translations: EditableItem["translations"],
   enabled: boolean,
   norwegianChanged: boolean,
 ): string {
   if (norwegianChanged && enabled) return "Oppdateres når du lagrer";
-  if (!translation) return enabled ? "Lages når du lagrer" : "Ikke oversatt";
-  if (translation.stale) return enabled ? "Utdatert – oppdateres når du lagrer" : "Utdatert";
-  return translation.origin === "host" ? "Skrevet av deg" : "Oversatt automatisk";
+  const done = TRANSLATION_LOCALES.filter((l) => translations?.[l] && !translations[l]!.stale).length;
+  if (done === TRANSLATION_LOCALES.length) return "Alle språk er oversatt";
+  if (done === 0) return enabled ? "Lages når du lagrer" : "Ikke oversatt";
+  return `${done} av ${TRANSLATION_LOCALES.length} språk`;
+}
+
+/** Guest phrasings linked to this entry from Insights — the assistant matches them directly. */
+function LearnedQuestions({ itemId, initial }: { itemId: string; initial: string[] }) {
+  const [aliases, setAliases] = useState(initial);
+  const [pending, startTransition] = useTransition();
+  if (aliases.length === 0) return null;
+  return (
+    <div className="grid gap-2">
+      <p className="flex items-center gap-2 text-sm font-medium text-fg">
+        <MessageCircleQuestion className="size-4 text-brand" aria-hidden="true" /> Gjestespørsmål dette svarer på
+      </p>
+      <p className="text-xs text-fg-subtle">Assistenten kjenner igjen disse formuleringene og svarer med dette punktet.</p>
+      <ul className="flex flex-wrap gap-1.5">
+        {aliases.map((alias) => (
+          <li key={alias} className="flex items-center gap-1 rounded-full bg-surface-sunken py-1 pr-1 pl-3 text-sm text-fg">
+            «{alias}»
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="rounded-full"
+              disabled={pending}
+              aria-label={`Fjern «${alias}»`}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await removeQuestionAlias(itemId, alias);
+                  if (result.ok) setAliases((prev) => prev.filter((a) => a !== alias));
+                  else toast.error(result.message);
+                })
+              }
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Optional photo for an entry — e.g. the fuse box or the sauna switch. */
+function EntryPhoto({
+  organizationId,
+  propertyId,
+  image,
+  onChange,
+}: {
+  organizationId: string;
+  propertyId: string;
+  image: NonNullable<EditableItem["image"]> | null;
+  onChange: (image: NonNullable<EditableItem["image"]> | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    try {
+      const { blob, width, height } = await resizeImage(file, 1800, 0.85);
+      const path = `${organizationId}/${propertyId}/items/${crypto.randomUUID()}.jpg`;
+      const { error } = await createBrowserClient()
+        .storage.from(PHOTO_BUCKET)
+        .upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+      if (error) throw error;
+      onChange({ path, alt: image?.alt ?? null, width, height });
+    } catch (error) {
+      console.error(error);
+      toast.error("Bildet kunne ikke lastes opp. Prøv igjen.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm font-medium text-fg">
+        Bilde <span className="font-normal text-fg-subtle">(valgfritt)</span>
+      </p>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/heic"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void upload(file);
+          e.target.value = "";
+        }}
+      />
+      {image ? (
+        <div className="grid gap-3">
+          <div className="relative aspect-[4/3] w-full max-w-xs overflow-hidden rounded-md bg-surface-sunken">
+            <Image src={photoUrl(image.path)} alt={image.alt ?? ""} fill sizes="20rem" className="object-cover" />
+          </div>
+          <Input
+            aria-label="Bildetekst"
+            placeholder="Beskriv bildet, f.eks. «Sikringsskapet i gangen»"
+            value={image.alt ?? ""}
+            maxLength={300}
+            onChange={(e) => onChange({ ...image, alt: e.target.value || null })}
+          />
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => input.current?.click()}>
+              {uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+              Bytt bilde
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+              Fjern
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          disabled={uploading}
+          className="flex items-center justify-center gap-2 rounded-md border border-dashed border-border-strong px-4 py-4 text-sm text-fg-muted transition-fast transition-colors hover:border-brand hover:text-fg"
+        >
+          {uploading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="size-4" aria-hidden="true" />}
+          Legg til bilde – f.eks. av bryteren eller sikringsskapet
+        </button>
+      )}
+    </div>
+  );
 }

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { type BoardItem, KnowledgeBoard } from "@/components/knowledge/knowledge-board";
 import { Skeleton } from "@/components/ui/skeleton";
+import { requireMembership } from "@/lib/auth/dal";
 import { getKnowledgeItems, getProperty } from "@/lib/data/properties";
 import { createClient } from "@/lib/supabase/server";
 import { translationEnabled } from "@/lib/translation/deepl";
-import { getItemTranslations } from "@/lib/translation/service";
+import { getItemTranslations, missingAnyTranslation } from "@/lib/translation/service";
 
 export const metadata: Metadata = { title: "Guide" };
 
@@ -28,7 +29,11 @@ export default function GuidePage({ params }: PageProps<"/app/properties/[proper
 
 async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/guide">, "params">) {
   const { propertyId } = await params;
-  const [property, items] = await Promise.all([getProperty(propertyId), getKnowledgeItems(propertyId)]);
+  const [{ organizationId }, property, items] = await Promise.all([
+    requireMembership(),
+    getProperty(propertyId),
+    getKnowledgeItems(propertyId),
+  ]);
   const translations = await getItemTranslations(await createClient(), items);
   const canTranslate = translationEnabled() && property.content_language === "nb";
   const boardItems: BoardItem[] = items
@@ -45,7 +50,11 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
       source: i.source,
       source_excerpt: i.source_excerpt,
       position: i.position,
-      translation: translations[i.id] ?? null,
+      translations: translations[i.id] ?? {},
+      question_aliases: i.question_aliases,
+      image: i.image_path
+        ? { path: i.image_path, alt: i.image_alt, width: i.image_width, height: i.image_height }
+        : null,
     }));
   const untranslated = canTranslate
     ? boardItems.filter(
@@ -53,7 +62,7 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
           i.status === "published" &&
           i.visibility === "guest" &&
           i.category !== "operations" &&
-          (!i.translation || i.translation.stale),
+          missingAnyTranslation(i.translations),
       ).length
     : 0;
   return (
@@ -63,6 +72,7 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
       suggestionCount={items.length - boardItems.length}
       translationEnabled={canTranslate}
       untranslatedCount={untranslated}
+      organizationId={organizationId}
     />
   );
 }

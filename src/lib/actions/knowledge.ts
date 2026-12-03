@@ -5,10 +5,12 @@ import { z } from "zod";
 import { requireMembership } from "@/lib/auth/dal";
 import { KNOWLEDGE_CATEGORIES } from "@/lib/domain/categories";
 import { guideTags } from "@/lib/domain/guide";
+import { PHOTO_BUCKET } from "@/lib/storage";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
 import { translationEnabled } from "@/lib/translation/deepl";
+import { TRANSLATION_LOCALES } from "@/lib/translation/locales";
 import { saveHostTranslation, syncItemTranslations, syncPropertyTranslation } from "@/lib/translation/service";
 import { knowledgeItemSchema } from "@/lib/validation/knowledge";
 
@@ -20,21 +22,27 @@ async function invalidateForProperty(propertyId: string) {
   if (data) for (const tag of guideTags(data)) updateTag(tag);
 }
 
-const hostTranslationSchema = z
-  .object({ title: z.string().trim().max(300), body: z.string().trim().max(16000) })
-  .nullable()
+const hostTranslationsSchema = z
+  .array(
+    z.object({
+      locale: z.enum(TRANSLATION_LOCALES),
+      title: z.string().trim().min(1).max(300),
+      body: z.string().trim().max(16000),
+    }),
+  )
+  .max(TRANSLATION_LOCALES.length)
   .optional();
 
 /**
- * Create or update a knowledge item. Its English version is refreshed too:
- * the host's own translation if they edited it, otherwise a machine one.
+ * Create or update a knowledge item. Its translations are refreshed too: the
+ * host's own wording for languages they edited, machine translation for the rest.
  */
 export async function saveKnowledgeItem(
   input: unknown,
   translationInput?: unknown,
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireMembership();
-  const hostTranslation = hostTranslationSchema.safeParse(translationInput);
+  const { user, organizationId } = await requireMembership();
+  const hostTranslations = hostTranslationsSchema.safeParse(translationInput);
   const parsed = knowledgeItemSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, message: "Sjekk feltene som er markert.", fieldErrors: fieldErrors(parsed.error) };
@@ -42,7 +50,24 @@ export async function saveKnowledgeItem(
   const v = parsed.data;
   const supabase = await createClient();
 
+  // Photos must live in this property's folder (storage RLS already enforced
+  // the organisation on upload; this keeps rows and files consistent).
+  if (v.image && !v.image.path.startsWith(`${organizationId}/${v.propertyId}/items/`)) {
+    return { ok: false, message: GENERIC_ERROR };
+  }
+  let previousImage: string | null = null;
+  if (v.id && v.image !== undefined) {
+    const { data } = await supabase.from("knowledge_items").select("image_path").eq("id", v.id).maybeSingle();
+    previousImage = data?.image_path ?? null;
+  }
+
   const fields = {
+    ...(v.image !== undefined && {
+      image_path: v.image?.path ?? null,
+      image_alt: v.image?.alt ?? null,
+      image_width: v.image?.width ?? null,
+      image_height: v.image?.height ?? null,
+    }),
     category: v.category,
     title: v.title,
     body: v.body,
@@ -94,12 +119,16 @@ export async function saveKnowledgeItem(
     id = data.id;
   }
 
-  const saved = { id: id!, title: v.title, body: v.body, status: v.status, visibility: v.visibility, category: v.category };
-  if (hostTranslation.success && hostTranslation.data?.title) {
-    await saveHostTranslation(supabase, saved, hostTranslation.data);
-  } else {
-    await syncItemTranslations(supabase, v.propertyId, [saved]);
+  if (previousImage && previousImage !== (v.image?.path ?? null)) {
+    await supabase.storage.from(PHOTO_BUCKET).remove([previousImage]);
   }
+
+  const saved = { id: id!, title: v.title, body: v.body, status: v.status, visibility: v.visibility, category: v.category };
+  for (const translation of hostTranslations.success ? (hostTranslations.data ?? []) : []) {
+    await saveHostTranslation(supabase, saved, translation);
+  }
+  // Languages the host didn't touch (or that are now outdated) get machine translation.
+  await syncItemTranslations(supabase, v.propertyId, [saved]);
 
   await invalidateForProperty(v.propertyId);
   refresh();
@@ -114,9 +143,10 @@ export async function deleteKnowledgeItem(itemId: string): Promise<ActionResult>
     .from("knowledge_items")
     .delete()
     .eq("id", itemId)
-    .select("property_id")
+    .select("property_id, image_path")
     .maybeSingle();
   if (error || !data) return { ok: false, message: GENERIC_ERROR };
+  if (data.image_path) await supabase.storage.from(PHOTO_BUCKET).remove([data.image_path]);
   await invalidateForProperty(data.property_id);
   refresh();
   return { ok: true };
@@ -222,4 +252,64 @@ export async function translateMissing(propertyId: string): Promise<ActionResult
   await invalidateForProperty(propertyId);
   refresh();
   return { ok: true, data: { translated: result.translated } };
+}
+
+const MAX_ALIASES = 50;
+
+/**
+ * Learn from a gap: link a guest question the guide couldn't answer to the
+ * entry that answers it. The phrasing is remembered on the entry, so the
+ * assistant matches it next time, and the gap is marked as resolved.
+ */
+export async function linkQuestionToItem(questionId: string, itemId: string): Promise<ActionResult> {
+  await requireMembership();
+  if (!uuid.safeParse(questionId).success || !uuid.safeParse(itemId).success) {
+    return { ok: false, message: GENERIC_ERROR };
+  }
+  const supabase = await createClient();
+  const [{ data: question }, { data: item }] = await Promise.all([
+    supabase.from("guest_questions").select("id, question, property_id").eq("id", questionId).maybeSingle(),
+    supabase.from("knowledge_items").select("id, property_id, question_aliases").eq("id", itemId).maybeSingle(),
+  ]);
+  if (!question || !item || question.property_id !== item.property_id) {
+    return { ok: false, message: "Fant ikke spørsmålet eller punktet." };
+  }
+
+  const phrasing = question.question.trim().slice(0, 300);
+  const aliases = item.question_aliases.some((a) => a.toLowerCase() === phrasing.toLowerCase())
+    ? item.question_aliases
+    : [...item.question_aliases, phrasing].slice(-MAX_ALIASES);
+
+  const [itemUpdate, questionUpdate] = await Promise.all([
+    supabase.from("knowledge_items").update({ question_aliases: aliases }).eq("id", itemId),
+    supabase.from("guest_questions").update({ resolved_item_id: itemId }).eq("id", questionId),
+  ]);
+  if (itemUpdate.error || questionUpdate.error) {
+    console.error("linkQuestionToItem failed", itemUpdate.error ?? questionUpdate.error);
+    return { ok: false, message: GENERIC_ERROR };
+  }
+  await invalidateForProperty(item.property_id);
+  refresh();
+  return { ok: true };
+}
+
+/** Forget a guest phrasing previously linked to an entry. */
+export async function removeQuestionAlias(itemId: string, alias: string): Promise<ActionResult> {
+  await requireMembership();
+  if (!uuid.safeParse(itemId).success) return { ok: false, message: GENERIC_ERROR };
+  const supabase = await createClient();
+  const { data: item } = await supabase
+    .from("knowledge_items")
+    .select("id, property_id, question_aliases")
+    .eq("id", itemId)
+    .maybeSingle();
+  if (!item) return { ok: false, message: GENERIC_ERROR };
+  const { error } = await supabase
+    .from("knowledge_items")
+    .update({ question_aliases: item.question_aliases.filter((a) => a !== alias) })
+    .eq("id", itemId);
+  if (error) return { ok: false, message: GENERIC_ERROR };
+  await invalidateForProperty(item.property_id);
+  refresh();
+  return { ok: true };
 }

@@ -290,3 +290,75 @@ describe("translations", () => {
     ).rejects.toThrow(/row-level security/);
   });
 });
+
+describe("assistant learning, feedback, media and locales", () => {
+  it("exposes aliases and entry photos in the guide", async () => {
+    await db.query(
+      `update public.knowledge_items set question_aliases = '{"Hvor varm blir badstuen?"}', image_path = $2
+       where property_id = $1 and title = 'Badstue'`,
+      [alicePropertyId, `${alice.orgId}/${alicePropertyId}/items/x.jpg`],
+    );
+    const guide = await asAnon(db, async (tx) => {
+      const { rows } = await tx.query<{ g: { items: { aliases: string[]; image: { path: string } | null }[] } }>(
+        `select public.get_guest_guide('fjellro-abc12', false, 'de') as g`,
+      );
+      return rows[0].g;
+    });
+    expect(guide.items[0].aliases).toEqual(["Hvor varm blir badstuen?"]);
+    expect(guide.items[0].image?.path).toContain("/items/x.jpg");
+  });
+
+  it("lets members resolve their own gap questions — only that column, only their org", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.guest_questions (property_id, session_id, question, outcome)
+       values ($1, 'session-xyz', 'Er det svømmehall?', 'unknown') returning id`,
+      [alicePropertyId],
+    );
+    const questionId = rows[0].id;
+    const { rows: items } = await db.query<{ id: string }>(
+      `select id from public.knowledge_items where property_id = $1 limit 1`,
+      [alicePropertyId],
+    );
+
+    const resolved = await asUser(db, alice.userId, async (tx) => {
+      const r = await tx.query(`update public.guest_questions set resolved_item_id = $2 where id = $1 returning id`, [
+        questionId,
+        items[0].id,
+      ]);
+      return r.rows.length;
+    });
+    expect(resolved).toBe(1);
+
+    await expect(
+      asUser(db, alice.userId, (tx) => tx.query(`update public.guest_questions set helpful = true where id = $1`, [questionId])),
+    ).rejects.toThrow(/permission denied/);
+
+    const strangerUpdated = await asUser(db, bob.userId, async (tx) => {
+      const r = await tx.query(`update public.guest_questions set resolved_item_id = null where id = $1 returning id`, [
+        questionId,
+      ]);
+      return r.rows.length;
+    });
+    expect(strangerUpdated).toBe(0);
+  });
+
+  it("accepts the supported guest languages and rejects others", async () => {
+    const { rows } = await db.query<{ id: string; title: string; body: string }>(
+      `select id, title, body from public.knowledge_items where property_id = $1 and visibility = 'guest' limit 1`,
+      [alicePropertyId],
+    );
+    await asUser(db, alice.userId, async (tx) => {
+      for (const locale of ["en", "de", "nl", "fr", "es"]) {
+        await tx.query(
+          `insert into public.knowledge_translations (item_id, locale, title, source_hash) values ($1, $2, 't', 'h')`,
+          [rows[0].id, locale],
+        );
+      }
+      await expect(
+        tx.query(`insert into public.knowledge_translations (item_id, locale, title, source_hash) values ($1, 'xx', 't', 'h')`, [
+          rows[0].id,
+        ]),
+      ).rejects.toThrow(/locale_check/);
+    });
+  });
+});

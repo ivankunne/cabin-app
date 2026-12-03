@@ -11,16 +11,18 @@ import { signIn } from "@/lib/actions/auth";
 const LINK_ERRORS: Record<string, string> = {
   link: "Lenken er utløpt eller allerede brukt. Logg inn, eller be om en ny lenke.",
   "no-organization": "Kontoen din mangler et vertskap. Kontakt oss, så ordner vi det.",
+  "account-deleted": "Kontoen din og alle dataene er slettet.",
 };
 
 export function LoginForm({ next, error }: { next?: string; error?: string }) {
   const [state, action] = useActionState(signIn, null);
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const banner = state && !state.ok ? state.message : error ? LINK_ERRORS[error] : undefined;
+  const bannerTone = !state && error === "account-deleted" ? "success" : "error";
 
   return (
     <form action={action} className="grid gap-5" noValidate>
-      {banner && <FormAlert>{banner}</FormAlert>}
+      {banner && <FormAlert tone={bannerTone}>{banner}</FormAlert>}
       <input type="hidden" name="next" value={next ?? ""} />
       <Field id="email" label="E-post" error={errors?.email}>
         <Input

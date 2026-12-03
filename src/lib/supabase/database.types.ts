@@ -132,6 +132,11 @@ export type Database = {
           is_featured: boolean;
           position: number;
           search: unknown;
+          question_aliases: string[];
+          image_path: string | null;
+          image_alt: string | null;
+          image_width: number | null;
+          image_height: number | null;
           created_by: string | null;
           updated_by: string | null;
           published_at: string | null;
@@ -153,6 +158,11 @@ export type Database = {
           source_excerpt?: string | null;
           is_featured?: boolean;
           position?: number;
+          question_aliases?: string[];
+          image_path?: string | null;
+          image_alt?: string | null;
+          image_width?: number | null;
+          image_height?: number | null;
           created_by?: string | null;
           updated_by?: string | null;
           published_at?: string | null;
@@ -218,6 +228,8 @@ export type Database = {
           client_hash: string | null;
           model: string | null;
           latency_ms: number | null;
+          resolved_item_id: string | null;
+          helpful: boolean | null;
           created_at: string;
         };
         Insert: {
@@ -233,6 +245,8 @@ export type Database = {
           client_hash?: string | null;
           model?: string | null;
           latency_ms?: number | null;
+          resolved_item_id?: string | null;
+          helpful?: boolean | null;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["guest_questions"]["Insert"]>;

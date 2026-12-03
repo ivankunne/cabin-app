@@ -1,4 +1,4 @@
-import { Eye, MessageCircleQuestion, QrCode, Star } from "lucide-react";
+import { Eye, MessageCircleQuestion, QrCode, Star, ThumbsUp } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,6 +10,7 @@ import { getInsights } from "@/lib/data/insights";
 import { getProperty } from "@/lib/data/properties";
 import { CATEGORY_META, type KnowledgeCategory } from "@/lib/domain/categories";
 import { timeAgo } from "@/lib/format";
+import { translationEnabled } from "@/lib/translation/deepl";
 
 export const metadata: Metadata = { title: "Innsikt" };
 
@@ -45,6 +46,13 @@ async function Insights({ params }: Pick<PageProps<"/app/properties/[propertyId]
             <Stat icon={<Eye className="size-4" />} value={totals.guideVisits} label="besøk i guiden" />
             <Stat icon={<MessageCircleQuestion className="size-4" />} value={totals.questions} label="spørsmål" />
             <Stat icon={<Star className="size-4" />} value={totals.feedback} label={totals.feedback === 1 ? "tilbakemelding" : "tilbakemeldinger"} />
+            {totals.rated > 0 && (
+              <Stat
+                icon={<ThumbsUp className="size-4" />}
+                value={Math.round((totals.helpful / totals.rated) * 100)}
+                label={`% nyttige svar (${totals.rated} vurdert)`}
+              />
+            )}
           </p>
 
           {data.unanswered.length > 0 && (
@@ -52,7 +60,30 @@ async function Insights({ params }: Pick<PageProps<"/app/properties/[propertyId]
               title="Spørsmål guiden ikke kunne svare på"
               description="Det mest nyttige du kan gjøre: legg til svarene, så slipper neste gjest å lure."
             >
-              <GapList propertyId={property.id} questions={data.unanswered} />
+              <GapList
+                propertyId={property.id}
+                questions={data.unanswered}
+                items={data.linkableItems}
+                translationEnabled={translationEnabled() && property.content_language === "nb"}
+              />
+            </Section>
+          )}
+
+          {data.notHelpful.length > 0 && (
+            <Section
+              title="Svar gjestene ikke var fornøyd med"
+              description="Gjestene trykket «Nei» på «Var dette til hjelp?». Gjør punktet tydeligere, eller del det opp."
+            >
+              <ul className="divide-y divide-border-subtle rounded-lg border border-border bg-surface">
+                {data.notHelpful.map((q) => (
+                  <li key={q.id} className="px-4 py-3">
+                    <p className="text-fg">«{q.question}»</p>
+                    <p className="mt-0.5 text-xs text-fg-subtle">
+                      {q.sourceTitle ? `Svarte med «${q.sourceTitle}»` : "Svarte uten kilde"} · {timeAgo(q.created_at)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             </Section>
           )}
 

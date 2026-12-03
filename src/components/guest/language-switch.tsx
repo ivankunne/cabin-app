@@ -1,32 +1,60 @@
 "use client";
 
-import { GUEST_LOCALE_COOKIE, type GuestLocale } from "@/lib/i18n/guest-locale";
+import { Check, ChevronDown, Globe } from "lucide-react";
+import { GUEST_LOCALE_COOKIE, GUEST_LOCALES, type GuestLocale, LOCALE_NAMES } from "@/lib/i18n/guest-locale";
 import { cn } from "@/lib/utils";
 
-export function LanguageSwitch({ slug, locale, preview }: { slug: string; locale: GuestLocale; preview?: boolean }) {
-  const options: { value: GuestLocale; label: string }[] = [
-    { value: "nb", label: "Norsk" },
-    { value: "en", label: "English" },
-  ];
+/**
+ * Language menu. Built on <details> so it works before JavaScript loads (and
+ * offline); choosing a language remembers it in a cookie for later visits.
+ */
+export function LanguageSwitch({
+  slug,
+  locale,
+  preview,
+  placement = "down",
+}: {
+  slug: string;
+  locale: GuestLocale;
+  preview?: boolean;
+  placement?: "down" | "up";
+}) {
   return (
-    <div role="group" aria-label="Språk / Language" className="inline-flex rounded-full border border-border p-0.5">
-      {options.map((option) => (
-        <a
-          key={option.value}
-          lang={option.value}
-          href={preview ? `?lang=${option.value}` : `/stay/${slug}/${option.value}`}
-          aria-current={option.value === locale ? "true" : undefined}
-          onClick={() => {
-            document.cookie = `${GUEST_LOCALE_COOKIE}=${option.value}; path=/stay; max-age=31536000; samesite=lax`;
-          }}
-          className={cn(
-            "rounded-full px-3 py-1 text-sm transition-fast transition-colors",
-            option.value === locale ? "bg-fg text-fg-inverse" : "text-fg-muted hover:text-fg",
-          )}
-        >
-          {option.label}
-        </a>
-      ))}
-    </div>
+    <details className="group relative">
+      <summary
+        className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-sm text-fg transition-fast transition-colors hover:border-brand [&::-webkit-details-marker]:hidden"
+        aria-label={`Språk / Language: ${LOCALE_NAMES[locale]}`}
+      >
+        <Globe className="size-4 text-fg-subtle" aria-hidden="true" />
+        {LOCALE_NAMES[locale]}
+        <ChevronDown className="size-3.5 text-fg-subtle transition-transform transition-fast group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <ul
+        className={cn(
+          "absolute right-0 z-(--z-overlay) min-w-40 rounded-md border border-border bg-surface p-1 shadow-md",
+          placement === "up" ? "bottom-full mb-1.5" : "mt-1.5",
+        )}
+      >
+        {GUEST_LOCALES.map((option) => (
+          <li key={option}>
+            <a
+              lang={option}
+              href={preview ? `?lang=${option}` : `/stay/${slug}/${option}`}
+              aria-current={option === locale ? "true" : undefined}
+              onClick={() => {
+                document.cookie = `${GUEST_LOCALE_COOKIE}=${option}; path=/stay; max-age=31536000; samesite=lax`;
+              }}
+              className={cn(
+                "flex min-h-10 items-center justify-between gap-3 rounded-sm px-3 text-sm text-fg hover:bg-surface-sunken",
+                option === locale && "font-medium",
+              )}
+            >
+              {LOCALE_NAMES[option]}
+              {option === locale && <Check className="size-4 text-brand" aria-hidden="true" />}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

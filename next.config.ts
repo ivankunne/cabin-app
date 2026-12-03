@@ -35,6 +35,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The service worker must always be fresh, or fixes would never reach guests.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+      {
         // Guest guides contain access details: keep them out of search engines.
         source: "/stay/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
