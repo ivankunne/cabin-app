@@ -1,14 +1,16 @@
 /*
  * Design tokens — single source of truth (DESIGN.md §3).
  *
- * Art direction: "the printed guidebook". Typography-led — an editorial serif
- * for headings over a calm humanist sans, set on warm paper tones. Spruce green
- * carries the brand; lingonberry is a sparing accent for marks and highlights.
+ * Brand: Hostwell — "Hospitality, made effortless."
+ * Art direction: warm Nordic hospitality. DM Serif Display headlines over
+ * Manrope, on warm paper and soft sage; deep forest green carries the brand,
+ * terracotta and sand are warm accents. Real photography of cabins, fjords
+ * and firelit interiors does the emotional work — UI stays calm and quiet.
  *
  * Layers:
- *   1. Primitives — raw values. Never referenced by components.
+ *   1. Primitives — raw brand values (:root). Never referenced by components.
  *   2. Semantic   — roles, declared in @theme so Tailwind utilities are
- *                   generated from them (bg-surface, text-text-muted, …).
+ *                   generated from them (bg-surface, text-fg-muted, …).
  *                   Non-Tailwind semantics (motion, layout, z) live in :root.
  *
  * Brand swap = edit this file only.
@@ -17,46 +19,41 @@
 :root {
   /* ── 1. Primitives ─────────────────────────────────────────────── */
 
-  /* Paper & ink (warm neutrals) */
-  --paper-0: #ffffff;
-  --paper-50: #fbf8f3;
-  --paper-100: #f5f0e7;
-  --paper-200: #ece5d8;
-  --paper-300: #ddd4c4;
-  --paper-400: #c4b9a5;
-  --paper-600: #8a8171;
-  --ink-400: #8a8f8a;
-  --ink-500: #5f6560;
-  --ink-600: #545b56;
-  --ink-800: #2b312e;
-  --ink-900: #1c211f;
+  /* Brand palette (from the Hostwell brand board) */
+  --forest: #263d35; /* primary */
+  --forest-deep: #1b2d27;
+  --forest-ink: #1f2e28;
+  --sage: #899b84; /* secondary — decorative / large text only (2.7:1) */
+  --sage-deep: #5e7059; /* text-safe sage (4.9:1 on paper) */
+  --soft-sage: #e8ede5; /* background tint */
+  --soft-sage-light: #f0f3ee;
+  --warm-paper: #f7f5ef; /* surface */
+  --paper-white: #fdfcf9;
+  --sand: #e9e2d5; /* accent */
+  --sand-deep: #ddd3c1;
+  --terracotta: #b9785d; /* accent — decorative / large text only (3.3:1) */
+  --terracotta-deep: #8a5039; /* text-safe terracotta (5.9:1) */
+  --terracotta-soft: #f4e7df;
 
-  /* Spruce (brand) */
-  --spruce-50: #eef3f0;
-  --spruce-100: #dae6df;
-  --spruce-200: #b6cdc0;
-  --spruce-500: #3f6b5a;
-  --spruce-600: #2f5446;
-  --spruce-700: #24443a;
-  --spruce-800: #1b352d;
+  /* Neutrals derived from forest ink */
+  --ink-600: #4d5a54;
+  --ink-500: #56625c;
+  --line-200: #e4dfd4;
+  --line-300: #d4ccbc;
+  --line-500: #8c8577;
 
-  /* Lingonberry (accent) */
-  --lingon-50: #fbeeec;
-  --lingon-500: #b23a33;
-  --lingon-600: #9c2f29;
-
-  /* Amber, moss (state) */
+  /* States */
+  --moss-700: #2f6a3e;
+  --moss-50: #e9f2ea;
+  --amber-700: #7d5410;
   --amber-50: #fbf2df;
   --amber-200: #edd29a;
-  --amber-700: #7d5410;
-  --moss-50: #e9f2ea;
-  --moss-700: #2f6a3e;
 
   /* ── Spacing (Tailwind's 0.25rem ramp is the base scale) ───────── */
 
   --space-unit: 0.25rem;
   --space-gutter: clamp(1rem, 0.6rem + 1.8vw, 2rem);
-  --space-section: clamp(2.5rem, 1.8rem + 3vw, 4.5rem);
+  --space-section: clamp(3rem, 2rem + 4vw, 6rem);
   --space-stack: 1.5rem;
 
   /* ── Layout ────────────────────────────────────────────────────── */
@@ -69,7 +66,7 @@
 
   --duration-fast: 120ms;
   --duration-base: 200ms;
-  --duration-slow: 320ms;
+  --duration-slow: 360ms;
 
   /* ── Z-index layers ────────────────────────────────────────────── */
 
@@ -90,46 +87,49 @@
 
   /* ── 2. Semantic: colour ───────────────────────────────────────── */
 
-  --color-bg: var(--paper-50);
-  --color-surface: var(--paper-0);
-  --color-surface-sunken: var(--paper-100);
-  --color-surface-strong: var(--paper-200);
-  --color-fg: var(--ink-900);
-  --color-fg-muted: var(--ink-600); /* 6.6:1 on bg, 6.2:1 on sunken */
-  --color-fg-subtle: var(--ink-500); /* 5.6:1 on bg, 4.8:1 on strong — AA */
-  --color-fg-inverse: var(--paper-50);
-  --color-border: var(--paper-300);
-  --color-border-subtle: var(--paper-200);
-  --color-border-strong: var(--paper-400);
-  --color-border-input: var(--paper-600); /* 3.6:1 — WCAG 1.4.11 */
+  --color-bg: var(--warm-paper);
+  --color-surface: var(--paper-white);
+  --color-surface-sunken: var(--soft-sage); /* tinted panels, sidebar */
+  --color-surface-strong: var(--sand);
+  --color-fg: var(--forest-ink); /* 13:1 on paper */
+  --color-fg-muted: var(--ink-600); /* 6.6:1 on paper, 6.1:1 on soft sage */
+  --color-fg-subtle: var(--ink-500); /* 5.8:1 on paper, 4.9:1 on sand */
+  --color-fg-inverse: var(--warm-paper);
+  --color-border: var(--line-200);
+  --color-border-subtle: var(--soft-sage);
+  --color-border-strong: var(--line-300);
+  --color-border-input: var(--line-500); /* 3.4:1 — WCAG 1.4.11 */
 
-  --color-brand: var(--spruce-600); /* 8.0:1 on bg */
-  --color-brand-hover: var(--spruce-700);
-  --color-brand-strong: var(--spruce-800);
-  --color-brand-soft: var(--spruce-50);
-  --color-brand-muted: var(--spruce-100);
-  --color-on-brand: var(--paper-50);
+  --color-brand: var(--forest); /* 10.7:1 on paper */
+  --color-brand-hover: var(--forest-deep);
+  --color-brand-strong: var(--forest-deep);
+  --color-brand-soft: var(--soft-sage);
+  --color-brand-muted: var(--sage);
+  --color-on-brand: var(--warm-paper);
+  --color-secondary-text: var(--sage-deep);
 
-  --color-accent: var(--lingon-500); /* 5.6:1 on bg */
-  --color-accent-soft: var(--lingon-50);
+  --color-accent: var(--terracotta-deep); /* text-safe terracotta */
+  --color-accent-decor: var(--terracotta); /* lines, marks, large display */
+  --color-accent-soft: var(--terracotta-soft);
+  --color-sand: var(--sand);
 
   --color-success: var(--moss-700);
   --color-success-soft: var(--moss-50);
   --color-warning: var(--amber-700);
   --color-warning-soft: var(--amber-50);
   --color-warning-border: var(--amber-200);
-  --color-danger: var(--lingon-600);
-  --color-danger-soft: var(--lingon-50);
-  --color-info: var(--spruce-600);
-  --color-info-soft: var(--spruce-50);
+  --color-danger: var(--terracotta-deep);
+  --color-danger-soft: var(--terracotta-soft);
+  --color-info: var(--forest);
+  --color-info-soft: var(--soft-sage);
 
-  --color-focus: var(--spruce-500);
-  --color-overlay: rgb(28 33 31 / 0.45);
+  --color-focus: var(--forest);
+  --color-overlay: rgb(27 45 39 / 0.45);
 
   /* ── 2. Semantic: typography ──────────────────────────────────── */
 
-  --font-display: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-dm-serif), "Georgia", serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
 
   --text-xs: 0.75rem;
@@ -139,37 +139,41 @@
   --text-lg: 1.1875rem;
   --text-xl: clamp(1.375rem, 1.2rem + 0.7vw, 1.625rem);
   --text-2xl: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem);
-  --text-3xl: clamp(2rem, 1.5rem + 2.2vw, 3rem);
-  --text-display: clamp(2.5rem, 1.6rem + 4vw, 4.5rem);
-
-  --leading-tight: 1.1;
-  --leading-snug: 1.3;
-  --leading-normal: 1.55;
-  --tracking-tight: -0.015em;
-  --tracking-wide: 0.08em;
-
+  --text-3xl: clamp(2rem, 1.5rem + 2.2vw, 3.125rem);
+  --text-display: clamp(2.75rem, 1.6rem + 4.6vw, 5.25rem);
 
   --text-xs--line-height: 1.45;
   --text-sm--line-height: 1.5;
-  --text-base--line-height: 1.55;
+  --text-base--line-height: 1.6;
   --text-md--line-height: 1.6;
-  --text-lg--line-height: 1.45;
-  --text-xl--line-height: 1.3;
-  --text-2xl--line-height: 1.2;
-  --text-3xl--line-height: 1.1;
-  --text-display--line-height: 1.02;
+  --text-lg--line-height: 1.5;
+  --text-xl--line-height: 1.25;
+  --text-2xl--line-height: 1.15;
+  --text-3xl--line-height: 1.08;
+  --text-display--line-height: 1;
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-normal: 1.6;
+  --tracking-tight: -0.01em;
+  --tracking-wide: 0.12em;
+
+  /* ── Radius: soft, friendly — pill buttons, generous cards ─────── */
 
   --radius-xs: 0.25rem;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
   --radius-full: 9999px;
 
-  --shadow-xs: 0 1px 1px rgb(28 33 31 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(28 33 31 / 0.06), 0 1px 1px rgb(28 33 31 / 0.03);
-  --shadow-md: 0 6px 20px -6px rgb(28 33 31 / 0.16), 0 2px 4px rgb(28 33 31 / 0.04);
-  --shadow-lg: 0 18px 48px -12px rgb(28 33 31 / 0.24);
+  /* ── Elevation: warm, low, diffuse ─────────────────────────────── */
+
+  --shadow-xs: 0 1px 2px rgb(38 61 53 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(38 61 53 / 0.06), 0 6px 16px -8px rgb(38 61 53 / 0.08);
+  --shadow-md: 0 2px 6px rgb(38 61 53 / 0.05), 0 16px 36px -14px rgb(38 61 53 / 0.18);
+  --shadow-lg: 0 4px 10px rgb(38 61 53 / 0.06), 0 30px 60px -20px rgb(38 61 53 / 0.28);
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -178,6 +182,7 @@
   --container-guide: 42rem;
   --container-form: 40rem;
   --container-app: 76rem;
+  --container-site: 80rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

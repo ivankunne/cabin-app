@@ -1,8 +1,8 @@
-# Hyttebok
+# Hostwell
 
 Guest-experience and property-knowledge platform for independent holiday-rental hosts. Hosts build a guide once; guests open it from a link or QR code (no app, no account) and can ask questions that are answered from the host's approved knowledge.
 
-> "Hyttebok" is a working name — change it in `src/lib/brand.ts`.
+> Brand: **Hostwell** — "Hospitality, made effortless." Name, tagline and copy live in `src/lib/brand.ts`; colours, type and radii in `src/styles/tokens.css`; photography in `src/assets/photos` (credits in `docs/image-credits.md`).
 
 ## Stack
 

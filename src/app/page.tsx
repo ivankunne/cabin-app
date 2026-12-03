@@ -1,23 +1,38 @@
-import { ArrowRight, BookOpen, EyeOff, MessageCircle, QrCode, Sparkles, TrendingUp } from "lucide-react";
+import {
+  ArrowRight,
+  BarChart3,
+  Heart,
+  House,
+  Languages,
+  MapPin,
+  MessageCircle,
+  ScrollText,
+  ShieldCheck,
+  WifiIcon,
+  WifiOff,
+} from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { GuidePreviewIllustration } from "@/components/auth/guide-preview-illustration";
-import { Logo } from "@/components/brand/logo";
+import { photos } from "@/assets/photos";
+import { IconBadge } from "@/components/brand/icon-badge";
+import { Logo, LogoMark } from "@/components/brand/logo";
+import { Sprig } from "@/components/brand/sprig";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/lib/brand";
 import { siteUrl } from "@/lib/env";
 
 export const metadata: Metadata = {
-  title: { absolute: `${brand.name} – digital velkomstguide for hytte- og ferieutleie` },
+  title: { absolute: `${brand.name} – digital velkomstguide for hytter og feriehus` },
   description:
-    "Lag en vakker digital guide til hytta eller ferieboligen din. Gjestene finner innsjekk, Wi-Fi, husregler og tips uten app – og får svar fra guiden din døgnet rundt.",
+    "Samle innsjekk, Wi-Fi, husregler og dine beste tips i én vakker guide. Gjestene åpner den med en lenke eller QR-kode – uten app – og får svar døgnet rundt, også uten nett.",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     locale: "nb_NO",
     siteName: brand.name,
-    title: `${brand.name} – alt gjestene trenger, på ett sted`,
-    description: "Digital velkomstguide for hytte- og ferieutleie. Ingen app for gjestene.",
+    title: `${brand.name} – ${brand.tagline}`,
+    description: "Digital velkomstguide for hytter og feriehus. Ingen app for gjestene.",
   },
 };
 
@@ -36,138 +51,367 @@ export default function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <header className="mx-auto flex max-w-(--container-app) items-center justify-between px-(--space-gutter) py-5">
-        <Link href="/" aria-label={`${brand.name} – forside`} className="rounded-sm">
-          <Logo />
-        </Link>
-        <nav aria-label="Konto" className="flex items-center gap-2">
-          <Button variant="ghost" asChild>
-            <Link href="/login">Logg inn</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/signup">Kom i gang</Link>
-          </Button>
-        </nav>
-      </header>
-
+      <SiteHeader />
       <main>
-        <section className="mx-auto grid max-w-(--container-app) items-center gap-16 px-(--space-gutter) pt-(--space-section) pb-(--space-section) lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <div>
-            <p className="eyebrow">For hytte- og ferieutleie</p>
-            <h1 className="font-display-tight mt-4 text-display text-fg">
-              Gjestene finner svaret <em className="text-brand">selv</em>.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg text-fg-muted">
-              Samle innsjekk, Wi-Fi, husregler, badstue-instruksjoner og dine beste tips i én vakker guide. Gjestene åpner
-              den med en lenke eller QR-kode – ingen app, ingen innlogging.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center gap-3">
-              <Button size="lg" asChild>
-                <Link href="/signup">
-                  Lag din guide <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-              <p className="text-sm text-fg-subtle">Gratis mens vi er i beta.</p>
+        <Hero />
+        <Mission />
+        <ForHosts />
+        <ForGuests />
+        <HowItWorks />
+        <Places />
+        <ClosingCta />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+function SiteHeader() {
+  return (
+    <header className="mx-auto flex max-w-(--container-site) items-center justify-between gap-4 px-(--space-gutter) py-5">
+      <Link href="/" aria-label={`${brand.name} – forside`} className="rounded-sm">
+        <Logo />
+      </Link>
+      <nav aria-label="Hovedmeny" className="flex items-center gap-1 sm:gap-2">
+        <a href="#slik" className="hidden rounded-full px-3 py-2 text-sm text-fg-muted hover:text-fg md:inline">
+          Slik fungerer det
+        </a>
+        <a href="#gjester" className="hidden rounded-full px-3 py-2 text-sm text-fg-muted hover:text-fg md:inline">
+          For gjestene
+        </a>
+        <Button variant="ghost" asChild>
+          <Link href="/login">Logg inn</Link>
+        </Button>
+        <Button asChild>
+          <Link href="/signup">
+            Kom i gang <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+      </nav>
+    </header>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="mx-auto grid max-w-(--container-site) items-center gap-12 px-(--space-gutter) pt-6 pb-(--space-section) lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16 lg:pt-10">
+      <div className="max-w-xl">
+        <p className="eyebrow">Digital velkomstguide for hytter og feriehus</p>
+        <h1 className="font-display-tight mt-5 text-display text-brand">
+          Gjestfrihet,
+          <br />
+          <em className="text-accent-decor">gjort enkelt.</em>
+        </h1>
+        <span className="mt-8 block h-0.5 w-16 bg-brand-muted" aria-hidden="true" />
+        <p className="mt-6 text-lg text-fg-muted">
+          En bedre opplevelse for deg som vert. Et bedre opphold for gjestene. Samle innsjekk, Wi-Fi, husregler og
+          dine beste tips i én guide – gjestene åpner den med en lenke eller QR-kode, uten app.
+        </p>
+        <div className="mt-10 flex flex-wrap items-center gap-3">
+          <Button size="lg" asChild>
+            <Link href="/signup">
+              Lag guiden din <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button size="lg" variant="outline" asChild>
+            <a href="#slik">Se hvordan det fungerer</a>
+          </Button>
+        </div>
+        <p className="mt-5 text-sm text-fg-subtle">Gratis mens vi er i beta. Ingen kort.</p>
+      </div>
+
+      <div className="relative">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-2xl shadow-lg sm:aspect-square lg:aspect-[4/5]">
+          <Image
+            src={photos.heroBoathouseDusk}
+            alt="Et naust ved et stille vann i skumringen"
+            fill
+            priority
+            placeholder="blur"
+            sizes="(min-width: 64rem) 40rem, 100vw"
+            className="object-cover"
+          />
+        </div>
+        {/* Real guide UI, shown as it appears on a guest's phone */}
+        <div className="absolute -bottom-8 -left-4 w-[min(19rem,80%)] rounded-xl border border-border bg-surface p-4 shadow-lg sm:-left-10">
+          <div className="flex gap-3">
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-lg">
+              <Image src={photos.fjordGrassRoofs} alt="" fill sizes="4rem" className="object-cover" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-display text-lg leading-tight text-fg">Velkommen til Fjellro!</p>
+              <p className="mt-1 text-xs text-fg-muted">Her finner du alt du trenger under oppholdet.</p>
             </div>
           </div>
-          <div className="flex justify-center lg:justify-end">
-            <GuidePreviewIllustration />
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-surface-sunken px-3 py-2 text-sm">
+            <WifiIcon className="size-4 text-brand" aria-hidden="true" />
+            <span className="text-fg-muted">Wi-Fi</span>
+            <span className="ml-auto font-mono text-fg">fjellro-gjest</span>
           </div>
-        </section>
-
-        <section aria-labelledby="how" className="border-y border-border bg-surface-sunken">
-          <div className="mx-auto grid max-w-(--container-app) gap-12 px-(--space-gutter) py-(--space-section) lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-            <h2 id="how" className="font-display-tight text-3xl text-fg">
-              Satt opp på en kveld. <br className="hidden sm:block" />
-              Til nytte hele sesongen.
-            </h2>
-            <ol className="grid gap-10 sm:grid-cols-3 sm:gap-8">
-              {[
-                {
-                  icon: Sparkles,
-                  title: "Del det du har",
-                  text: "Lim inn velkomstbrevet eller husmanualen du allerede har. Teksten deles opp i et ryddig utkast du kan se over.",
-                },
-                {
-                  icon: BookOpen,
-                  title: "Se over og publiser",
-                  text: "Du godkjenner alt før det blir synlig. Det viktigste kommer først – du kan forbedre resten underveis.",
-                },
-                {
-                  icon: QrCode,
-                  title: "Del lenken",
-                  text: "I bookingmeldingen og på et QR-kort i hytta. Endrer du noe, oppdateres guiden med en gang.",
-                },
-              ].map(({ icon: Icon, title, text }, index) => (
-                <li key={title}>
-                  <span className="font-display-tight text-3xl text-accent">{index + 1}</span>
-                  <h3 className="mt-3 flex items-center gap-2 font-medium text-fg">
-                    <Icon className="size-4 text-brand" aria-hidden="true" /> {title}
-                  </h3>
-                  <p className="mt-2 text-fg-muted">{text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section aria-labelledby="why" className="mx-auto max-w-(--container-app) px-(--space-gutter) py-(--space-section)">
-          <h2 id="why" className="font-display-tight max-w-2xl text-3xl text-fg">
-            Skriv det én gang. Det brukes overalt.
-          </h2>
-          <p className="mt-4 max-w-2xl text-lg text-fg-muted">
-            Informasjonen om stedet ditt lever ett sted. Den vises i guiden, og den samme kunnskapen brukes når gjester
-            stiller spørsmål.
-          </p>
-          <dl className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-3">
-            {[
-              {
-                icon: MessageCircle,
-                title: "Svar døgnet rundt",
-                text: "Gjestene kan spørre om badstuen eller parkeringen og får svar hentet rett fra din guide. Står det ikke der, sier guiden ifra i stedet for å gjette.",
-              },
-              {
-                icon: TrendingUp,
-                title: "Lær av spørsmålene",
-                text: "Se hva gjestene lurer på og hva guiden manglet svar på. Fyll hullene med ett klikk, så slipper neste gjest å spørre.",
-              },
-              {
-                icon: EyeOff,
-                title: "Private notater forblir private",
-                text: "Notater om vask, vedlikehold og leverandører ligger trygt bak innlogging og blir aldri vist til gjester.",
-              },
-            ].map(({ icon: Icon, title, text }) => (
-              <div key={title} className="border-t border-fg pt-5">
-                <dt className="flex items-center gap-2 font-medium text-fg">
-                  <Icon className="size-4 text-brand" aria-hidden="true" /> {title}
-                </dt>
-                <dd className="mt-2 text-fg-muted">{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="mx-auto max-w-(--container-app) px-(--space-gutter) pb-(--space-section)">
-          <div className="rounded-xl bg-brand px-8 py-12 text-on-brand sm:px-12">
-            <h2 className="font-display-tight max-w-xl text-3xl">Klar for neste gjest?</h2>
-            <p className="mt-3 max-w-xl text-on-brand/85">
-              Start med ett sted. Du trenger bare et navn for å begynne.
-            </p>
-            <Button size="lg" variant="secondary" className="mt-8 bg-bg text-fg hover:bg-surface" asChild>
-              <Link href="/signup">
-                Lag din guide <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-(--container-app) flex-wrap items-center justify-between gap-4 px-(--space-gutter) py-8 text-sm text-fg-subtle">
-          <Logo className="[&_span]:text-base" />
-          <p>Laget for verter i Norge og Norden.</p>
         </div>
-      </footer>
-    </>
+        <div className="absolute -top-5 -right-3 hidden max-w-56 rounded-xl border border-border bg-surface px-4 py-3 shadow-md sm:block">
+          <p className="text-xs text-fg-subtle">Gjest spør</p>
+          <p className="text-sm text-fg">Hvor lenge tar badstuen å varme opp?</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const BENEFITS = [
+  { icon: Heart, title: "Fornøyde gjester", text: "Alt de trenger er lett å finne – på deres eget språk." },
+  { icon: ShieldCheck, title: "Færre spørsmål", text: "Gjestene finner svarene selv, også midt på natten." },
+  { icon: BarChart3, title: "Nyttig innsikt", text: "Se hva gjestene lurer på, og gjør guiden bedre over tid." },
+];
+
+function Mission() {
+  return (
+    <section className="mx-auto grid max-w-(--container-site) gap-5 px-(--space-gutter) pb-(--space-section) lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+      <div className="rounded-2xl bg-surface-sunken p-8 sm:p-10">
+        <p className="eyebrow">Vårt oppdrag</p>
+        <h2 className="font-display-tight mt-4 text-3xl text-brand">Få hvert opphold til å føles som hjemme.</h2>
+        <span className="mt-6 block h-0.5 w-14 bg-brand-muted" aria-hidden="true" />
+        <p className="mt-6 max-w-md text-fg-muted">
+          {brand.name} hjelper deg å dele riktig informasjon, svare på gjestenes spørsmål og skape bedre opphold – uten
+          ekstra arbeid.
+        </p>
+      </div>
+      <div className="rounded-2xl border border-border bg-surface p-8 sm:p-10">
+        <p className="eyebrow">Det du får</p>
+        <ul className="mt-6 grid gap-6">
+          {BENEFITS.map((benefit) => (
+            <li key={benefit.title} className="flex gap-4">
+              <IconBadge icon={benefit.icon} />
+              <div>
+                <p className="font-display text-xl text-fg">{benefit.title}</p>
+                <p className="mt-0.5 text-fg-muted">{benefit.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function ForHosts() {
+  return (
+    <section className="mx-auto grid max-w-(--container-site) gap-5 px-(--space-gutter) pb-(--space-section) lg:grid-cols-2">
+      <div className="flex flex-col justify-between rounded-2xl bg-brand p-8 text-on-brand sm:p-12">
+        <div>
+          <p className="eyebrow text-brand-muted">For verter</p>
+          <h2 className="font-display-tight mt-4 text-3xl">En smartere måte å ønske gjestene velkommen på.</h2>
+          <span className="mt-6 block h-0.5 w-14 bg-brand-muted" aria-hidden="true" />
+          <p className="mt-6 max-w-md text-on-brand/85">
+            Lim inn velkomstbrevet eller husmanualen du allerede har. Det deles opp i en ryddig guide du ser over før
+            noe publiseres. Skriv det én gang – det brukes i guiden, i svarene og på alle språk.
+          </p>
+        </div>
+        <div className="mt-10">
+          <Button size="lg" variant="secondary" className="bg-bg text-brand hover:bg-surface" asChild>
+            <Link href="/signup">
+              Kom i gang <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+      <div className="relative min-h-80 overflow-hidden rounded-2xl">
+        <Image
+          src={photos.cabinInteriorStove}
+          alt="Lun tømmerhytte med vedovn og kaffe på bordet"
+          fill
+          placeholder="blur"
+          sizes="(min-width: 64rem) 38rem, 100vw"
+          className="object-cover"
+        />
+      </div>
+    </section>
+  );
+}
+
+const GUEST_FEATURES = [
+  { icon: House, label: "Innsjekk" },
+  { icon: WifiIcon, label: "Wi-Fi" },
+  { icon: ScrollText, label: "Husregler" },
+  { icon: MapPin, label: "Lokale tips" },
+];
+
+function ForGuests() {
+  return (
+    <section id="gjester" aria-labelledby="guests-heading" className="scroll-mt-8 bg-surface-sunken py-(--space-section)">
+      <div className="mx-auto grid max-w-(--container-site) items-center gap-12 px-(--space-gutter) lg:grid-cols-2 lg:gap-20">
+        <div className="relative order-2 aspect-[4/3] overflow-hidden rounded-2xl shadow-md lg:order-1">
+          <Image
+            src={photos.guestPhoneBlanket}
+            alt="En gjest med mobilen i fanget under et strikket pledd"
+            fill
+            placeholder="blur"
+            sizes="(min-width: 64rem) 38rem, 100vw"
+            className="object-cover"
+          />
+        </div>
+        <div className="order-1 lg:order-2">
+          <p className="eyebrow">For gjestene</p>
+          <h2 id="guests-heading" className="font-display-tight mt-4 text-3xl text-brand">
+            Alt de trenger, rett i lomma.
+          </h2>
+          <p className="mt-5 max-w-lg text-fg-muted">
+            Ingen app, ingen innlogging. Gjestene skanner QR-koden ved døra og finner svaret med en gang – også når
+            dekningen på hytta er dårlig.
+          </p>
+          <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {GUEST_FEATURES.map((feature) => (
+              <li key={feature.label} className="flex flex-col items-center gap-2 rounded-xl bg-bg px-2 py-4 text-center text-sm text-fg">
+                <IconBadge icon={feature.icon} />
+                {feature.label}
+              </li>
+            ))}
+          </ul>
+          <ul className="mt-8 grid gap-3 text-fg-muted">
+            <li className="flex items-start gap-3">
+              <MessageCircle className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+              Svar på spørsmål døgnet rundt – rett fra guiden din, aldri gjetning.
+            </li>
+            <li className="flex items-start gap-3">
+              <Languages className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+              På norsk, engelsk, tysk, nederlandsk, fransk og spansk.
+            </li>
+            <li className="flex items-start gap-3">
+              <WifiOff className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+              Lagres på telefonen og virker uten nett.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const STEPS = [
+  ["Del det du har", "Lim inn velkomstbrevet eller husmanualen. Det deles opp i et ryddig utkast du ser over."],
+  ["Se over og publiser", "Du godkjenner alt før gjestene ser det. Det viktigste først – resten kan komme etter hvert."],
+  ["Del lenken", "I bookingmeldingen og på et QR-kort i hytta. Endrer du noe, oppdateres guiden med en gang."],
+] as const;
+
+function HowItWorks() {
+  return (
+    <section
+      id="slik"
+      aria-labelledby="how-heading"
+      className="mx-auto max-w-(--container-site) scroll-mt-8 px-(--space-gutter) py-(--space-section)"
+    >
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
+        <div>
+          <p className="eyebrow">Slik fungerer det</p>
+          <h2 id="how-heading" className="font-display-tight mt-4 text-3xl text-brand">
+            Satt opp på en kveld. Til nytte hele sesongen.
+          </h2>
+          <Sprig className="mt-8 hidden lg:block" />
+        </div>
+        <ol className="grid gap-10 sm:grid-cols-3 sm:gap-8">
+          {STEPS.map(([title, text], index) => (
+            <li key={title} className="border-t border-brand pt-5">
+              <span className="font-display text-3xl text-accent-decor">{index + 1}</span>
+              <h3 className="mt-2 font-display text-xl text-fg">{title}</h3>
+              <p className="mt-2 text-fg-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+const PLACES = [
+  {
+    photo: photos.fjordGrassRoofs,
+    alt: "Hytter med torvtak over en fjord",
+    title: "Fjellhytta",
+    text: "Badstue, vedovn og veien opp om vinteren.",
+  },
+  {
+    photo: photos.redHouseFjord,
+    alt: "Et rødt sjøhus på stolper i en bergvik",
+    title: "Sjøbua",
+    text: "Båten, kajakken og hvor man fisker best.",
+  },
+  {
+    photo: photos.redCabinSnow,
+    alt: "En rød hytte under snødekte fjell",
+    title: "Feriehuset",
+    text: "Varmepumpa, brøyting og nærmeste butikk.",
+  },
+];
+
+function Places() {
+  return (
+    <section aria-labelledby="places-heading" className="mx-auto max-w-(--container-site) px-(--space-gutter) pb-(--space-section)">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Laget for norske steder</p>
+          <h2 id="places-heading" className="font-display-tight mt-4 text-3xl text-brand">
+            Hvert sted har sine egne små hemmeligheter.
+          </h2>
+        </div>
+        <p className="max-w-sm text-fg-muted">
+          Guiden samler det bare du vet – så gjestene slipper å ringe deg for å spørre.
+        </p>
+      </div>
+      <ul className="mt-10 grid gap-5 md:grid-cols-3">
+        {PLACES.map((place) => (
+          <li key={place.title} className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+            <div className="relative aspect-[3/2]">
+              <Image
+                src={place.photo}
+                alt={place.alt}
+                fill
+                placeholder="blur"
+                sizes="(min-width: 48rem) 26rem, 100vw"
+                className="object-cover"
+              />
+            </div>
+            <div className="p-5">
+              <p className="font-display text-xl text-fg">{place.title}</p>
+              <p className="mt-1 text-sm text-fg-muted">{place.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ClosingCta() {
+  return (
+    <section className="mx-auto max-w-(--container-site) px-(--space-gutter) pb-(--space-section)">
+      <div className="relative overflow-hidden rounded-2xl bg-sand px-8 py-14 sm:px-14">
+        <Sprig className="absolute top-8 right-8 hidden size-24 sm:block" />
+        <p className="font-display-tight text-3xl text-brand italic">«{brand.tagline}.»</p>
+        <p className="mt-4 max-w-lg text-fg-muted">
+          Start med ett sted. Du trenger bare et navn for å begynne – resten kan du bygge i ditt eget tempo.
+        </p>
+        <Button size="lg" className="mt-8" asChild>
+          <Link href="/signup">
+            Lag guiden din <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function SiteFooter() {
+  return (
+    <footer className="border-t border-border">
+      <div className="mx-auto flex max-w-(--container-site) flex-wrap items-center justify-between gap-6 px-(--space-gutter) py-10 text-sm text-fg-subtle">
+        <div className="flex items-center gap-3">
+          <LogoMark className="size-6" />
+          <span>
+            {brand.name} · {brand.tagline}
+          </span>
+        </div>
+        <p>Laget for verter i Norge og Norden.</p>
+      </div>
+    </footer>
   );
 }

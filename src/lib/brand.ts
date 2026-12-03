@@ -1,9 +1,11 @@
 /**
- * Product identity. "Hyttebok" is a working name — change it here and it
+ * Product identity (from the Hostwell brand board). Change it here and it
  * propagates through metadata, emails and UI copy.
  */
 export const brand = {
-  name: "Hyttebok",
+  name: "Hostwell",
+  /** "Hospitality, made effortless." */
+  tagline: "Gjestfrihet, gjort enkelt",
   description:
-    "Samle alt gjestene trenger på ett sted – en vakker digital velkomstguide med en assistent som svarer på spørsmål om stedet ditt.",
+    "Hostwell samler alt gjestene trenger på ett sted – en vakker digital velkomstguide med svar på spørsmål om stedet ditt, døgnet rundt.",
 } as const;

@@ -80,8 +80,8 @@
 /* Editorial heading treatment shared by host + guest surfaces. */
 @utility font-display-tight {
   font-family: var(--font-display);
+  font-weight: 400;
   letter-spacing: var(--tracking-tight);
-  font-optical-sizing: auto;
 }
 
 /* Small uppercase label — section eyebrows, metadata. */

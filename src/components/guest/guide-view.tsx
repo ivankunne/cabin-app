@@ -91,7 +91,7 @@ export function GuideView({
               </p>
             )}
             {welcomeMessage && (
-              <figure className="mt-8 border-l-2 border-accent pl-5" lang={textLang(tWelcome)}>
+              <figure className="mt-8 border-l-2 border-accent-decor pl-5" lang={textLang(tWelcome)}>
                 <blockquote className="font-display-tight text-xl text-fg italic">
                   <RichText text={welcomeMessage} className="text-xl" />
                 </blockquote>
