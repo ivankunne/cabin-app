@@ -6,6 +6,41 @@ import "server-only";
  */
 type Point = { latitude: number; longitude: number };
 
+/**
+ * Place names repeat all over Norway ("Hallingdal" is also a small valley in
+ * Bygland), and results come back by text match, not importance. Prefer
+ * places people stay in or around: towns, villages, valleys, municipalities.
+ */
+const PLACE_PRIORITY = [
+  "By",
+  "Tettsted",
+  "Kommune",
+  "Bygdelag (bygd)",
+  "Tettbebyggelse",
+  "Dalføre",
+  "Fjellområde",
+  "Øy",
+  "Halvøy",
+  "Fjord",
+  "Innsjø",
+  "Grend",
+  "Dal",
+];
+
+export function pickPlace(
+  candidates: { navneobjekttype?: string; skrivemåte?: string; representasjonspunkt?: { nord: number; øst: number } }[],
+  query: string,
+): Point | null {
+  const q = query.trim().toLowerCase();
+  const rank = (c: (typeof candidates)[number]) => {
+    const type = PLACE_PRIORITY.indexOf(c.navneobjekttype ?? "");
+    const exact = c.skrivemåte?.toLowerCase() === q ? 0 : 1;
+    return exact * 100 + (type === -1 ? 50 : type);
+  };
+  const best = candidates.filter((c) => c.representasjonspunkt).sort((a, b) => rank(a) - rank(b))[0];
+  return best?.representasjonspunkt ? { latitude: best.representasjonspunkt.nord, longitude: best.representasjonspunkt.øst } : null;
+}
+
 async function kartverket<T>(url: string): Promise<T | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(6_000), headers: { Accept: "application/json" } });
@@ -26,11 +61,11 @@ export async function geocodeNorway(address: string | null, area: string | null)
   for (const name of [area, address?.split(",").at(-1)]) {
     const q = name?.replace(/\d{4}/g, "").trim();
     if (!q) continue;
-    const data = await kartverket<{ navn?: { representasjonspunkt?: { nord: number; øst: number } }[] }>(
-      `https://ws.geonorge.no/stedsnavn/v1/navn?sok=${encodeURIComponent(q)}&treffPerSide=1&utkoordsys=4258`,
-    );
-    const point = data?.navn?.[0]?.representasjonspunkt;
-    if (point) return { latitude: point.nord, longitude: point.øst };
+    const data = await kartverket<{
+      navn?: { navneobjekttype?: string; skrivemåte?: string; representasjonspunkt?: { nord: number; øst: number } }[];
+    }>(`https://ws.geonorge.no/stedsnavn/v1/navn?sok=${encodeURIComponent(q)}&treffPerSide=25&utkoordsys=4258`);
+    const best = pickPlace(data?.navn ?? [], q);
+    if (best) return best;
   }
   return null;
 }

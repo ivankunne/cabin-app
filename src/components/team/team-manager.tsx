@@ -86,7 +86,7 @@ export function TeamManager({
             </p>
           </div>
           <form
-            className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end"
+            className="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-start"
             onSubmit={(e) => {
               e.preventDefault();
               setError(null);
@@ -116,18 +116,22 @@ export function TeamManager({
                 aria-invalid={Boolean(error)}
               />
             </Field>
-            <Field id="invite-role" label="Tilgang">
+            <Field
+              id="invite-role"
+              label="Tilgang"
+              hint={role === "admin" ? "Kan også invitere og slette steder." : "Jobber med stedene og bookingene."}
+            >
               <Select value={role} onValueChange={(v) => setRole(v as "member" | "admin")}>
                 <SelectTrigger id="invite-role" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="member">Medlem – jobber med stedene</SelectItem>
-                  <SelectItem value="admin">Administrator – kan også invitere og slette</SelectItem>
+                  <SelectItem value="member">Medlem</SelectItem>
+                  <SelectItem value="admin">Administrator</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
-            <Button type="submit" disabled={pending || !email}>
+            <Button type="submit" disabled={pending || !email} className="sm:mt-[1.625rem]">
               {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <UserPlus aria-hidden="true" />}
               Inviter
             </Button>

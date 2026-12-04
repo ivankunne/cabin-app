@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireMembership, requireUser } from "@/lib/auth/dal";
@@ -136,6 +136,8 @@ export async function acceptInvite(token: string): Promise<ActionResult> {
     admin.from("organization_invites").update({ accepted_at: new Date().toISOString() }).eq("id", invite.id),
     admin.from("profiles").update({ active_organization_id: invite.organization_id }).eq("id", user.id),
   ]);
+  // Everything (sidebar, account menu) now belongs to another organisation.
+  revalidatePath("/app", "layout");
   redirect("/app");
 }
 
@@ -152,5 +154,6 @@ export async function switchOrganization(organizationId: string): Promise<void> 
     .maybeSingle();
   if (!data) return;
   await createAdminClient().from("profiles").update({ active_organization_id: organizationId }).eq("id", user.id);
+  revalidatePath("/app", "layout");
   redirect("/app");
 }
