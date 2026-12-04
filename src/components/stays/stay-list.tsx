@@ -1,11 +1,11 @@
 "use client";
 
 import { CalendarDays, ChevronDown, ExternalLink, Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/common/copy-button";
+import { ShareButton } from "@/components/common/share-button";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,9 +13,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { deleteStay, updateStayGuestName } from "@/lib/actions/stays";
-import type { MessageInput } from "@/lib/domain/messages";
+import { guestMessage, type MessageInput } from "@/lib/domain/messages";
 import { nights, stayPhase, stayRange } from "@/lib/domain/stays";
 import { cn } from "@/lib/utils";
 import { MessageTemplates } from "./message-templates";
@@ -87,12 +86,27 @@ function StayItem({
               </span>
             )}
           </div>
-          <p className={cn("mt-1 truncate font-medium", stay.guest_name ? "text-fg" : "text-fg-muted")}>{name}</p>
+          <InlineName
+            stayId={stay.id}
+            value={stay.guest_name}
+            placeholder={name}
+            editing={renaming}
+            onEditingChange={setRenaming}
+          />
           <p className="text-sm text-fg-muted">
             {stayRange(stay.check_in, stay.check_out)} · {n} {n === 1 ? "natt" : "netter"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {phase !== "past" && (
+            <ShareButton
+              size="sm"
+              label="Send"
+              title={message.propertyName}
+              text={guestMessage(phase === "active" ? "arrival" : "before", "nb", { ...message, link, guestName: stay.guest_name })}
+              aria-label={`Send lenke og melding til ${name}`}
+            />
+          )}
           <CopyButton value={link} size="sm" label="Kopier lenke" />
           <Button
             variant="ghost"
@@ -142,65 +156,77 @@ function StayItem({
           input={{ ...message, link, guestName: stay.guest_name }}
         />
       )}
-      <RenameDialog
-        open={renaming}
-        onOpenChange={setRenaming}
-        initial={stay.guest_name ?? ""}
-        onSave={(value) =>
-          startTransition(async () => {
-            const result = await updateStayGuestName(stay.id, value);
-            if (!result.ok) toast.error(result.message);
-            else setRenaming(false);
-          })
-        }
-        pending={pending}
-      />
     </li>
   );
 }
 
-function RenameDialog({
-  open,
-  onOpenChange,
-  initial,
-  onSave,
-  pending,
+/** Click the name to edit it in place; Enter saves, Escape cancels. */
+function InlineName({
+  stayId,
+  value,
+  placeholder,
+  editing,
+  onEditingChange,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  initial: string;
-  onSave: (value: string) => void;
-  pending: boolean;
+  stayId: string;
+  value: string | null;
+  placeholder: string;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
 }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Gjestens navn</DialogTitle>
-          <DialogDescription>Vises som «Velkommen, …» øverst i gjestens guide.</DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
+  const [pending, startTransition] = useTransition();
+  const cancelled = useRef(false);
+  const save = (next: string) => {
+    onEditingChange(false);
+    if (next.trim() === (value ?? "")) return;
+    startTransition(async () => {
+      const result = await updateStayGuestName(stayId, next);
+      if (!result.ok) toast.error(result.message);
+    });
+  };
+
+  if (editing) {
+    return (
+      <Input
+        autoFocus
+        defaultValue={value ?? ""}
+        maxLength={120}
+        placeholder="f.eks. familien Hansen"
+        aria-label="Gjestens navn"
+        className="mt-1 h-8 max-w-xs"
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
             e.preventDefault();
-            onSave(String(new FormData(e.currentTarget).get("guestName") ?? ""));
-          }}
-        >
-          <div className="grid gap-1.5">
-            <Label htmlFor="rename-guest">Navn</Label>
-            <Input id="rename-guest" name="guestName" defaultValue={initial} maxLength={120} placeholder="f.eks. familien Hansen" />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Avbryt
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
-              Lagre
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            e.currentTarget.blur();
+          }
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={(e) => {
+          if (cancelled.current) {
+            cancelled.current = false;
+            onEditingChange(false);
+            return;
+          }
+          save(e.currentTarget.value);
+        }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onEditingChange(true)}
+      className={cn(
+        "group/name mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-sm text-left font-medium hover:text-brand",
+        value ? "text-fg" : "text-fg-muted",
+      )}
+    >
+      <span className="truncate">{pending ? "Lagrer …" : (value ?? placeholder)}</span>
+      <span className="sr-only">{value ? " – endre navn" : " – legg til navn"}</span>
+      <Pencil className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover/name:opacity-100 group-focus-visible/name:opacity-100" aria-hidden="true" />
+    </button>
   );
 }

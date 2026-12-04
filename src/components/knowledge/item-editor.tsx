@@ -256,6 +256,13 @@ function EditorForm({
         e.preventDefault();
         save("published");
       }}
+      onKeyDown={(e) => {
+        // ⌘/Ctrl + Enter saves from anywhere in the editor, also from the text area.
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !pending) {
+          e.preventDefault();
+          save("published");
+        }
+      }}
     >
       <SheetHeader className="border-b border-border-subtle px-6 py-5">
         <SheetTitle className="font-display-tight text-2xl font-normal">
@@ -517,6 +524,10 @@ function EditorForm({
       </div>
 
       <SheetFooter className="flex-row flex-wrap justify-end gap-2 border-t border-border-subtle bg-surface px-6 py-4">
+        <p className="mr-auto hidden self-center text-xs text-fg-subtle sm:block">
+          <kbd className="rounded border border-border px-1 font-sans">Ctrl/⌘</kbd> +{" "}
+          <kbd className="rounded border border-border px-1 font-sans">Enter</kbd> lagrer
+        </p>
         <Button type="button" variant="ghost" onClick={onCancel} disabled={pending}>
           Avbryt
         </Button>

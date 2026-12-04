@@ -15,6 +15,7 @@ import { requireMembership } from "@/lib/auth/dal";
 import { getOrgActivity } from "@/lib/data/activity";
 import { listProperties } from "@/lib/data/properties";
 import { siteUrl } from "@/lib/env";
+import { translationEnabled } from "@/lib/translation/deepl";
 import { photoUrl } from "@/lib/storage";
 
 export default function DashboardPage() {
@@ -63,15 +64,16 @@ async function Dashboard() {
   // Unanswered questions and suggestions are grouped per place.
   for (const p of properties) {
     const questions = activity.unanswered.filter((q) => q.property_id === p.id);
-    if (questions.length > 0) {
+    // The newest few, one row each, so they can be answered right here.
+    for (const [index, q] of questions.slice(0, 3).entries()) {
       attention.push({
         type: "unanswered",
-        id: p.id,
+        id: q.id,
         place: p.name,
         placeId: p.id,
-        count: questions.length,
-        latest: questions[0].question,
-        at: questions[0].created_at,
+        question: q.question,
+        at: q.created_at,
+        more: index === 2 ? questions.length - 3 : 0,
       });
     }
     if (p.pendingSuggestions > 0) {
@@ -122,7 +124,7 @@ async function Dashboard() {
             Trenger deg
           </h2>
           {attention.length > 0 ? (
-            <AttentionList items={attention} />
+            <AttentionList items={attention} translationEnabled={translationEnabled()} />
           ) : (
             <div className="flex items-start gap-3 rounded-lg bg-success-soft px-5 py-5 text-success">
               <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />

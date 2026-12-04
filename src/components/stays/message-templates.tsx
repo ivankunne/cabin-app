@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CopyButton } from "@/components/common/copy-button";
+import { ShareButton } from "@/components/common/share-button";
 import { guestMessage, MESSAGE_KINDS, type MessageInput, type MessageKind, type MessageLanguage } from "@/lib/domain/messages";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +36,9 @@ export function MessageTemplates({ input, className }: { input: MessageInput; cl
       <blockquote lang={lang} className="rounded-md border border-border bg-surface p-4 text-sm whitespace-pre-line text-fg">
         {message}
       </blockquote>
-      <div>
-        <CopyButton value={message} label="Kopier melding" />
+      <div className="flex flex-wrap gap-2">
+        <ShareButton text={message} title={input.propertyName} label="Send melding" variant="default" />
+        <CopyButton value={message} label="Kopier" />
       </div>
     </div>
   );

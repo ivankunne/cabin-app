@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight, CalendarDays, Clock, KeyRound, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, Clock, KeyRound, Navigation, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
 import Image from "next/image";
 import { LogoMark } from "@/components/brand/logo";
 import { AMENITIES, isAmenity } from "@/lib/domain/amenities";
@@ -8,6 +8,7 @@ import { displayItem, type GuestGuide, type GuideItem, type GuideStay } from "@/
 import { guestDictionary } from "@/lib/i18n/guest-dictionary";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { photoUrl } from "@/lib/storage";
+import { AddToCalendar } from "./add-to-calendar";
 import { Assistant } from "./assistant";
 import { GuestDock } from "./guest-dock";
 import { GuestProvider } from "./guest-context";
@@ -108,7 +109,18 @@ export function GuideView({
                 {tagline}
               </p>
             )}
-            {guide.stay && <StayCard stay={guide.stay} locale={locale} />}
+            {guide.stay && (
+              <StayCard stay={guide.stay} locale={locale}>
+                <AddToCalendar
+                  propertyName={property.name}
+                  address={property.address}
+                  checkIn={guide.stay.checkIn}
+                  checkOut={guide.stay.checkOut}
+                  checkInTime={property.checkInTime}
+                  checkOutTime={property.checkOutTime}
+                />
+              </StayCard>
+            )}
             {focusSection && (
               <a
                 href={`#${focusSection}`}
@@ -144,6 +156,24 @@ export function GuideView({
               )}
               {property.checkOutTime && (
                 <Tile icon={<LogOut className="size-4" />} label={t.checkOut} value={t.by(property.checkOutTime)} />
+              )}
+              {property.address && (
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-sm font-medium text-fg-muted">
+                      <MapPin className="size-4 text-brand" aria-hidden="true" /> {t.address}
+                    </p>
+                    <p className="mt-1 text-fg">{property.address}</p>
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(property.address)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-md bg-brand px-4 text-sm font-medium text-on-brand transition-fast transition-colors hover:bg-brand-hover"
+                  >
+                    <Navigation className="size-4" aria-hidden="true" /> {t.directions}
+                  </a>
+                </div>
               )}
               {property.wifiNetwork && <WifiCard network={property.wifiNetwork} password={property.wifiPassword} />}
               {featured.map((item) => (
@@ -326,7 +356,7 @@ function stayFocus(stay: GuideStay, today: string): "arrival" | "departure" | nu
   return null;
 }
 
-function StayCard({ stay, locale }: { stay: GuideStay; locale: GuestLocale }) {
+function StayCard({ stay, locale, children }: { stay: GuideStay; locale: GuestLocale; children?: React.ReactNode }) {
   const t = guestDictionary(locale);
   const fmt = new Intl.DateTimeFormat(locale === "nb" ? "nb-NO" : locale, {
     weekday: "short",
@@ -356,6 +386,7 @@ function StayCard({ stay, locale }: { stay: GuideStay; locale: GuestLocale }) {
           <dd className="mt-1 font-medium text-fg">{day(stay.checkOut)}</dd>
         </div>
       </dl>
+      {children && <div className="mt-4">{children}</div>}
       {stay.upcoming && (
         <p className="mt-4 flex items-start gap-2 rounded-md bg-surface-sunken px-3 py-2.5 text-sm text-fg-muted">
           <KeyRound className="mt-0.5 size-4 shrink-0 text-fg-subtle" aria-hidden="true" /> {t.stayAccessSoon}

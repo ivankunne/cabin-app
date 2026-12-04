@@ -103,7 +103,8 @@ export function useGuest() {
 function useOfflineGuide(preview: boolean): boolean {
   const [saved, setSaved] = useState(false);
   useEffect(() => {
-    if (preview || !("serviceWorker" in navigator)) return;
+    // Not in development: cached scripts would hide code changes while working locally.
+    if (preview || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     let cancelled = false;
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === "guide-cached" && !cancelled) setSaved(Boolean(event.data.ok));
