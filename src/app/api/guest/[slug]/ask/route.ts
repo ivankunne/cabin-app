@@ -3,7 +3,7 @@ import { detectQuestionLocale } from "@/lib/assistant/language";
 import { answerWithLlm, llmEnabled } from "@/lib/assistant/llm";
 import { askRequestSchema, type AskResponse } from "@/lib/assistant/schema";
 import { getPublishedGuide, getStayGuide } from "@/lib/data/guide";
-import { parseGuide, type GuestGuide } from "@/lib/domain/guide";
+import { isCompleteIn, parseGuide, type GuestGuide } from "@/lib/domain/guide";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { clientHash, jsonError, minutesAgo } from "@/lib/guest/server";
 import { notify } from "@/lib/notifications/notify";
@@ -23,21 +23,35 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
   const parsed = askRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "invalid_request");
   const { id, sessionId, question, preview, stayToken } = parsed.data;
-  // Answer in the language the guest wrote in, even if the page is open in
-  // another one (e.g. an English question on the Norwegian guide).
-  const locale: GuestLocale = detectQuestionLocale(question) ?? parsed.data.locale;
+  const loadGuide = async (l: GuestLocale): Promise<GuestGuide | null> => {
+    if (preview) {
+      const supabase = await createClient();
+      const { data } = await supabase.rpc("get_guest_guide", { p_slug: slug, p_preview: true, p_locale: l });
+      return parseGuide(data);
+    }
+    if (stayToken) {
+      // A booking's stay link may include stay-only entries (e.g. the door code).
+      const g = await getStayGuide(stayToken, l);
+      return g && g.property.slug === slug ? g : null;
+    }
+    return getPublishedGuide(slug, l);
+  };
 
-  let guide: GuestGuide | null;
-  if (preview) {
-    const supabase = await createClient();
-    const { data } = await supabase.rpc("get_guest_guide", { p_slug: slug, p_preview: true, p_locale: locale });
-    guide = parseGuide(data);
-  } else if (stayToken) {
-    // A booking's stay link may include stay-only entries (e.g. the door code).
-    guide = await getStayGuide(stayToken, locale);
-    if (guide && guide.property.slug !== slug) guide = null;
-  } else {
-    guide = await getPublishedGuide(slug, locale);
+  // Answer in the language the guest wrote in, even if the page is open in
+  // another one — but only if the guide is fully translated into it, so an
+  // answer never mixes languages. Otherwise English, otherwise the original.
+  let locale: GuestLocale = detectQuestionLocale(question) ?? parsed.data.locale;
+  let guide = await loadGuide(locale);
+  if (guide && !isCompleteIn(guide, locale)) {
+    const content = guide.property.contentLanguage as GuestLocale;
+    const english = locale !== "en" && content !== "en" ? await loadGuide("en") : null;
+    if (english && isCompleteIn(english, "en")) {
+      locale = "en";
+      guide = english;
+    } else {
+      locale = content;
+      guide = await loadGuide(content);
+    }
   }
   if (!guide) return jsonError(404, "not_found");
 

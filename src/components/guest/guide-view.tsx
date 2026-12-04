@@ -28,6 +28,7 @@ export function GuideView({
   preview = false,
   stayToken,
   today,
+  locales,
 }: {
   guide: GuestGuide;
   locale: GuestLocale;
@@ -36,6 +37,8 @@ export function GuideView({
   stayToken?: string;
   /** Today's date (Europe/Oslo) — stay links put arrival or departure first on those days. */
   today?: string;
+  /** Languages the guide is complete in; the switcher offers only these. Omitted = all. */
+  locales?: GuestLocale[];
 }) {
   const t = guestDictionary(locale);
   const { property, photos, items } = guide;
@@ -79,7 +82,7 @@ export function GuideView({
       )}
       <div lang={locale} className="min-h-dvh pb-32">
         <header className="mx-auto flex max-w-(--container-guide) items-center justify-end px-5 pt-4">
-          <LanguageSwitch slug={property.slug} stayToken={stayToken} locale={locale} preview={preview} />
+          <LanguageSwitch slug={property.slug} stayToken={stayToken} locale={locale} locales={locales} preview={preview} />
         </header>
 
         {/* ─── Welcome ─────────────────────────────────────────── */}
@@ -327,7 +330,7 @@ export function GuideView({
                 <LogoMark className="size-4 text-fg-subtle" />
                 <span className="font-medium text-fg-muted">{brand.name}</span>
               </p>
-              <LanguageSwitch slug={property.slug} stayToken={stayToken} locale={locale} preview={preview} placement="up" />
+              <LanguageSwitch slug={property.slug} stayToken={stayToken} locale={locale} locales={locales} preview={preview} placement="up" />
             </div>
           </footer>
         </main>

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { GuideSkeleton } from "@/components/guest/guide-skeleton";
 import { GuideView } from "@/components/guest/guide-view";
-import { getStayGuide } from "@/lib/data/guide";
+import { getAvailableLocales, getStayGuide } from "@/lib/data/guide";
+import { fallbackLocale, isCompleteIn } from "@/lib/domain/guide";
 import { osloToday } from "@/lib/data/stays";
-import { isGuestLocale } from "@/lib/i18n/guest-locale";
+import { isGuestLocale, type GuestLocale } from "@/lib/i18n/guest-locale";
 
 /**
  * A booking's own stay link: the published guide plus the guest's dates and,
@@ -32,5 +33,12 @@ async function StayGuide({ params }: Pick<PageProps<"/s/[token]/[lang]">, "param
   await connection();
   const guide = await getStayGuide(token, lang);
   if (!guide) notFound();
-  return <GuideView guide={guide} locale={lang} stayToken={token} today={osloToday()} />;
+  const content = guide.property.contentLanguage as GuestLocale;
+  const available = await getAvailableLocales(guide.property.slug);
+  if (!isCompleteIn(guide, lang)) {
+    // Stay-only entries may lack a translation even when the public guide has one.
+    const next = lang === "en" || !available.includes("en") ? content : fallbackLocale(lang, available, content);
+    redirect(`/s/${token}/${next}`);
+  }
+  return <GuideView guide={guide} locale={lang} locales={available} stayToken={token} today={osloToday()} />;
 }

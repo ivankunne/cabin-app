@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GuideView } from "@/components/guest/guide-view";
 import { GuideSkeleton } from "@/components/guest/guide-skeleton";
 import { brand } from "@/lib/brand";
-import { getPublishedGuide } from "@/lib/data/guide";
+import { getAvailableLocales, getPublishedGuide } from "@/lib/data/guide";
+import { fallbackLocale, isCompleteIn } from "@/lib/domain/guide";
 import { photoUrl } from "@/lib/storage";
-import { isGuestLocale } from "@/lib/i18n/guest-locale";
+import { isGuestLocale, type GuestLocale } from "@/lib/i18n/guest-locale";
 
 type Props = PageProps<"/stay/[slug]/[lang]">;
 
@@ -44,5 +45,9 @@ async function Guide({ params }: Pick<Props, "params">) {
   if (!isGuestLocale(lang)) notFound();
   const guide = await getPublishedGuide(slug, lang);
   if (!guide) notFound();
-  return <GuideView guide={guide} locale={lang} />;
+  const content = guide.property.contentLanguage as GuestLocale;
+  const available = await getAvailableLocales(slug);
+  // Never show a half-translated guide: switch the whole page to a language it's complete in.
+  if (!isCompleteIn(guide, lang)) redirect(`/stay/${slug}/${fallbackLocale(lang, available, content)}`);
+  return <GuideView guide={guide} locale={lang} locales={available} />;
 }

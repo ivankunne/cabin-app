@@ -94,3 +94,22 @@ export function displayItem(item: GuideItem, locale: string, contentLanguage: st
     ? { title: t.title, body: t.body, lang: locale, translated: true }
     : { title: item.title, body: item.body, lang: contentLanguage, translated: false };
 }
+
+/**
+ * Whether every word guests read is available in this language: all entries
+ * plus the tagline and welcome message. A guide is never shown half translated.
+ */
+export function isCompleteIn(guide: GuestGuide, locale: string): boolean {
+  const p = guide.property;
+  if (locale === p.contentLanguage) return true;
+  if (p.tagline && !p.translation?.tagline) return false;
+  if (p.welcomeMessage && !p.translation?.welcomeMessage) return false;
+  return guide.items.every((item) => item.translation);
+}
+
+/** The guest's language if complete, otherwise English if complete, otherwise the original. */
+export function fallbackLocale<L extends string>(requested: L, available: readonly L[], contentLanguage: L): L {
+  if (available.includes(requested)) return requested;
+  if (available.includes("en" as L)) return "en" as L;
+  return contentLanguage;
+}

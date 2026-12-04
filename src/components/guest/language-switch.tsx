@@ -12,15 +12,20 @@ export function LanguageSwitch({
   slug,
   stayToken,
   locale,
+  locales = GUEST_LOCALES,
   preview,
   placement = "down",
 }: {
   slug: string;
   stayToken?: string;
+  /** Only languages the guide is fully available in. */
+  locales?: readonly GuestLocale[];
   locale: GuestLocale;
   preview?: boolean;
   placement?: "down" | "up";
 }) {
+  // One language only: nothing to choose.
+  if (locales.length <= 1) return null;
   return (
     <details className="group relative">
       <summary
@@ -37,7 +42,7 @@ export function LanguageSwitch({
           placement === "up" ? "bottom-full mb-1.5" : "mt-1.5",
         )}
       >
-        {GUEST_LOCALES.map((option) => (
+        {locales.map((option) => (
           <li key={option}>
             <a
               lang={option}

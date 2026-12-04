@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { parseGuide, type GuestGuide } from "@/lib/domain/guide";
-import type { GuestLocale } from "@/lib/i18n/guest-locale";
+import { isCompleteIn, parseGuide, type GuestGuide } from "@/lib/domain/guide";
+import { GUEST_LOCALES, type GuestLocale } from "@/lib/i18n/guest-locale";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import { getProperty } from "./properties";
@@ -22,6 +22,18 @@ export async function getPublishedGuide(slug: string, locale: GuestLocale = "nb"
   const guide = parseGuide(data);
   if (guide) cacheTag(`guide-id:${guide.property.id}`);
   return guide;
+}
+
+/** Languages the published guide is completely available in (the original always is). */
+export async function getAvailableLocales(slug: string): Promise<GuestLocale[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`guide:${slug}`);
+  const guides = await Promise.all(GUEST_LOCALES.map((locale) => getPublishedGuide(slug, locale)));
+  return GUEST_LOCALES.filter((locale, i) => {
+    const guide = guides[i];
+    return guide !== null && isCompleteIn(guide, locale);
+  });
 }
 
 /**
