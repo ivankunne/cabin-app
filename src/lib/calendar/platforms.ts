@@ -11,6 +11,8 @@ export type Platform = {
   tone: string;
   steps: string[];
   placeholder: string;
+  /** Something worth knowing about this platform's calendar. */
+  note?: string;
 };
 
 export const PLATFORMS: Platform[] = [
@@ -35,6 +37,7 @@ export const PLATFORMS: Platform[] = [
       "Velg Eksporter kalender og kopier lenken.",
     ],
     placeholder: "https://admin.booking.com/hotel/hoteladmin/ical.html?t=…",
+    note: "Booking.com tar også med datoer du har stengt selv. Dukker de opp som bookinger, velger du ··· → «Ikke en booking» på dem.",
   },
   {
     key: "vrbo",

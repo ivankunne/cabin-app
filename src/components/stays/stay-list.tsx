@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronDown, ExternalLink, Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronDown, EyeOff, ExternalLink, Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/common/copy-button";
@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { deleteStay, updateStayGuestName } from "@/lib/actions/stays";
+import { deleteStay, setStayIgnored, updateStayGuestName } from "@/lib/actions/stays";
 import { guestMessage, type MessageInput } from "@/lib/domain/messages";
 import { nights, stayPhase, stayRange } from "@/lib/domain/stays";
 import { cn } from "@/lib/utils";
@@ -132,6 +132,22 @@ function StayItem({
               <DropdownMenuItem onSelect={() => setRenaming(true)}>
                 <Pencil aria-hidden="true" /> {stay.guest_name ? "Endre navn" : "Legg til navn"}
               </DropdownMenuItem>
+              {stay.source === "ical" && (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    startTransition(async () => {
+                      const result = await setStayIgnored(stay.id, true);
+                      if (!result.ok) toast.error(result.message);
+                      else
+                        toast("Skjult – datoene hentes ikke inn som booking igjen.", {
+                          action: { label: "Angre", onClick: () => void setStayIgnored(stay.id, false) },
+                        });
+                    })
+                  }
+                >
+                  <EyeOff aria-hidden="true" /> Ikke en booking – skjul
+                </DropdownMenuItem>
+              )}
               {stay.source === "manual" && (
                 <DropdownMenuItem
                   variant="destructive"

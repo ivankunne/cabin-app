@@ -59,6 +59,21 @@ export async function updateStayGuestName(stayId: string, guestName: string): Pr
   return { ok: true };
 }
 
+/** "Not a booking": hide imported dates (e.g. blocked on Booking.com); later syncs keep them hidden. */
+export async function setStayIgnored(stayId: string, ignored: boolean): Promise<ActionResult> {
+  await requireMembership();
+  if (!uuid.safeParse(stayId).success) return { ok: false, message: GENERIC_ERROR };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("stays")
+    .update({ ignored_at: ignored ? new Date().toISOString() : null })
+    .eq("id", stayId)
+    .eq("source", "ical");
+  if (error) return { ok: false, message: GENERIC_ERROR };
+  refresh();
+  return { ok: true };
+}
+
 export async function deleteStay(stayId: string): Promise<ActionResult> {
   await requireMembership();
   if (!uuid.safeParse(stayId).success) return { ok: false, message: GENERIC_ERROR };

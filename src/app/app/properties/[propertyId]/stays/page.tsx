@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { FormAlert } from "@/components/form/form-alert";
 import { AddStayDialog } from "@/components/stays/add-stay-dialog";
 import { CalendarFeeds } from "@/components/stays/calendar-feeds";
+import { HiddenStays } from "@/components/stays/hidden-stays";
 import { StayList } from "@/components/stays/stay-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getProperty } from "@/lib/data/properties";
@@ -32,7 +33,9 @@ async function Stays({ params }: Pick<Props, "params">) {
   const today = osloToday();
   const base = siteUrl();
   const feedLabels = new Map(feeds.map((f) => [f.id, f.label]));
-  const rows = stays.map((s) => ({ ...s, feedLabel: s.feed_id ? (feedLabels.get(s.feed_id) ?? null) : null }));
+  const all = stays.map((s) => ({ ...s, feedLabel: s.feed_id ? (feedLabels.get(s.feed_id) ?? null) : null }));
+  const rows = all.filter((s) => !s.ignored_at);
+  const hidden = all.filter((s) => s.ignored_at && s.check_out >= today);
   const current = rows.filter((s) => stayPhase(s.check_in, s.check_out, today) !== "past");
   const past = rows.filter((s) => stayPhase(s.check_in, s.check_out, today) === "past").reverse();
   const message = {
@@ -51,7 +54,7 @@ async function Stays({ params }: Pick<Props, "params">) {
         <p className="mt-1 max-w-2xl text-sm text-fg-muted">
           {feeds.length === 0
             ? "Koble til kalenderen fra Airbnb, Booking.com eller Vrbo én gang. Nye bookinger kommer inn av seg selv – med egen gjestelenke – og du får beskjed."
-            : "Nye bookinger hentes automatisk hver time."}
+            : "Nye bookinger hentes automatisk hver time. Har du koblet til flere plattformer, hentes hver booking bare én gang. Ser du datoer som ikke er bookinger, velger du ··· → «Ikke en booking»."}
         </p>
       </div>
       <CalendarFeeds propertyId={property.id} feeds={feeds} />
@@ -100,6 +103,7 @@ async function Stays({ params }: Pick<Props, "params">) {
             <StayList stays={past} today={today} siteUrl={base} message={message} />
           </details>
         )}
+        {hidden.length > 0 && <HiddenStays stays={hidden} />}
       </section>
 
       {feeds.length > 0 && calendars}

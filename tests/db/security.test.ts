@@ -460,6 +460,28 @@ describe("stays, cleaner links and notifications", () => {
     expect(JSON.stringify(enabled)).not.toContain("Badstue");
   });
 
+  it("gives dates marked 'not a booking' no guest link and keeps them from cleaners", async () => {
+    const hiddenIn = addDays(today(), 30);
+    const hidden = await seedStay(hiddenIn, addDays(hiddenIn, 2));
+    await db.query(`update public.stays set ignored_at = now() where id = $1`, [hidden.id]);
+    const guide = await asAnon(db, async (tx) => {
+      const { rows } = await tx.query<{ g: unknown }>(`select public.get_stay_guide($1) as g`, [hidden.token]);
+      return rows[0].g;
+    });
+    expect(guide).toBeNull();
+
+    const token = "b".repeat(32);
+    await db.query(`update public.properties set cleaner_token = $2, cleaner_enabled = true where id = $1`, [alicePropertyId, token]);
+    const view = await asAnon(db, async (tx) => {
+      const { rows } = await tx.query<{ v: { changeovers: { checkOut: string; nextCheckIn: string | null }[] } }>(
+        `select public.get_cleaner_view($1) as v`,
+        [token],
+      );
+      return rows[0].v;
+    });
+    expect(JSON.stringify(view.changeovers)).not.toContain(hiddenIn);
+  });
+
   it("isolates stays, feeds, reports and notifications per organisation", async () => {
     await db.query(
       `insert into public.notifications (organization_id, property_id, type, title) values ($1, $2, 'guest_issue', 'Varmtvann')`,

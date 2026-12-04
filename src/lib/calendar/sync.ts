@@ -21,7 +21,51 @@ export type FeedRow = {
 /** A problem the host can act on; its message is shown to them. */
 class CalendarError extends Error {}
 
-export type SyncResult = { ok: true; added: number; updated: number; removed: number } | { ok: false; error: string };
+export type SyncResult =
+  | { ok: true; added: number; updated: number; removed: number; duplicates: number }
+  | { ok: false; error: string };
+
+type Range = { start: string; end: string };
+
+type ExistingStay = { id: string; external_uid: string | null; check_in: string; check_out: string };
+
+/**
+ * What a sync should do, decided without touching the network or database:
+ * - new bookings overlapping a stay from another calendar (or added by hand)
+ *   are duplicates — platforms that sync with each other export each other's
+ *   bookings too (Booking.com shows Airbnb stays as "CLOSED"), and one place
+ *   can't host two stays on the same night;
+ * - new or moved bookings are written;
+ * - future bookings that vanished from the calendar were cancelled.
+ */
+export function planSync({
+  bookings,
+  existing,
+  elsewhere,
+  today,
+}: {
+  bookings: CalendarEvent[];
+  existing: ExistingStay[];
+  elsewhere: Range[];
+  today: string;
+}) {
+  const byUid = new Map(existing.map((s) => [s.external_uid, s]));
+  const isNew = (b: CalendarEvent) => !byUid.has(b.uid);
+  const duplicates = bookings.filter((b) => isNew(b) && elsewhere.some((o) => overlaps(o, { start: b.start, end: b.end })));
+  const kept = bookings.filter((b) => !duplicates.includes(b));
+  const changed = kept.filter((b) => {
+    const prev = byUid.get(b.uid);
+    return !prev || prev.check_in !== b.start || prev.check_out !== b.end;
+  });
+  const current = new Set(kept.map((b) => b.uid));
+  const cancelled = existing.filter((s) => s.external_uid && !current.has(s.external_uid) && s.check_in > today);
+  return { duplicates, changed, added: changed.filter(isNew).length, cancelled };
+}
+
+/** Two stays share at least one night. */
+export function overlaps(a: Range, b: Range): boolean {
+  return a.start < b.end && b.start < a.end;
+}
 
 function osloToday(): string {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" });
@@ -89,18 +133,23 @@ export async function syncFeed(feed: FeedRow): Promise<SyncResult> {
   try {
     const bookings = relevantBookings(parseICal(await fetchCalendar(feed.url)), today);
 
-    const { data: existing, error: readError } = await admin
-      .from("stays")
-      .select("id, external_uid, check_in, check_out")
-      .eq("feed_id", feed.id);
+    const [{ data: existing, error: readError }, { data: others, error: othersError }] = await Promise.all([
+      admin.from("stays").select("id, external_uid, check_in, check_out").eq("feed_id", feed.id),
+      // Stays from the host's other calendars (or added by hand) that are still relevant.
+      admin
+        .from("stays")
+        .select("check_in, check_out, feed_id")
+        .eq("property_id", feed.property_id)
+        .is("ignored_at", null)
+        .gte("check_out", addDays(today, -1)),
+    ]);
     if (readError) throw readError;
-    const byUid = new Map((existing ?? []).map((s) => [s.external_uid, s]));
+    if (othersError) throw othersError;
+    const elsewhere = (others ?? [])
+      .filter((s) => s.feed_id !== feed.id)
+      .map((s) => ({ start: s.check_in, end: s.check_out }));
 
-    const changed = bookings.filter((b) => {
-      const prev = byUid.get(b.uid);
-      return !prev || prev.check_in !== b.start || prev.check_out !== b.end;
-    });
-    const added = changed.filter((b) => !byUid.has(b.uid)).length;
+    const { duplicates, changed, added, cancelled } = planSync({ bookings, existing: existing ?? [], elsewhere, today });
     if (changed.length > 0) {
       const { error } = await admin.from("stays").upsert(
         changed.map((b) => ({
@@ -118,9 +167,6 @@ export async function syncFeed(feed: FeedRow): Promise<SyncResult> {
       if (error) throw error;
     }
 
-    // A future booking that vanished from the calendar was cancelled.
-    const current = new Set(bookings.map((b) => b.uid));
-    const cancelled = (existing ?? []).filter((s) => s.external_uid && !current.has(s.external_uid) && s.check_in > today);
     if (cancelled.length > 0) {
       const { error } = await admin.from("stays").delete().in("id", cancelled.map((s) => s.id));
       if (error) throw error;
@@ -139,7 +185,7 @@ export async function syncFeed(feed: FeedRow): Promise<SyncResult> {
         link: `/app/properties/${feed.property_id}/stays`,
       });
     }
-    return { ok: true, added, updated: changed.length - added, removed: cancelled.length };
+    return { ok: true, added, updated: changed.length - added, removed: cancelled.length, duplicates: duplicates.length };
   } catch (error) {
     let message = "Synkroniseringen feilet. Vi prøver igjen senere.";
     if (error instanceof CalendarError) message = error.message;
@@ -167,11 +213,17 @@ export async function syncAllFeeds(): Promise<{ feeds: number; failed: number }>
     .select("id, property_id, organization_id, label, url, last_synced_at");
   if (error) throw error;
   let failed = 0;
-  const queue = [...(feeds ?? [])];
+  // One place's calendars run one after another, so two calendars can't both
+  // add the same stay at the same moment; different places run in parallel.
+  const byPlace = new Map<string, FeedRow[]>();
+  for (const feed of feeds ?? []) byPlace.set(feed.property_id, [...(byPlace.get(feed.property_id) ?? []), feed]);
+  const queue = [...byPlace.values()];
   const worker = async () => {
-    for (let feed = queue.shift(); feed; feed = queue.shift()) {
-      const result = await syncFeed(feed);
-      if (!result.ok) failed++;
+    for (let group = queue.shift(); group; group = queue.shift()) {
+      for (const feed of group) {
+        const result = await syncFeed(feed);
+        if (!result.ok) failed++;
+      }
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));

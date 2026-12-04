@@ -41,6 +41,7 @@ export const getOrgActivity = cache(async () => {
       .from("stays")
       .select("id, property_id, token, guest_name, check_in, check_out")
       .eq("organization_id", organizationId)
+      .is("ignored_at", null)
       .gte("check_out", today)
       .lte("check_in", until)
       .order("check_in", { ascending: true })

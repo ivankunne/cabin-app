@@ -365,6 +365,7 @@ export type Database = {
           external_uid: string | null;
           summary: string | null;
           notes: string | null;
+          ignored_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -381,6 +382,7 @@ export type Database = {
           external_uid?: string | null;
           summary?: string | null;
           notes?: string | null;
+          ignored_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };

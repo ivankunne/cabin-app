@@ -199,6 +199,10 @@ function ConnectCalendar({
             </li>
           </ol>
 
+          {platform.note && (
+            <p className="rounded-md bg-surface-sunken px-3 py-2.5 text-sm text-fg-muted">{platform.note}</p>
+          )}
+
           <div className="grid gap-1.5">
             <Label htmlFor="feed-url" className="sr-only">
               Kalenderlenke fra {platform.name}
