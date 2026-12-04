@@ -74,8 +74,8 @@ async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]
       ? [
           {
             key: "translate",
-            label: "Oversett guiden",
-            description: "Utenlandske gjester leser guiden og får svar på sitt eget språk.",
+            label: "Guiden på fem språk",
+            description: "Oversettes automatisk når guiden er publisert – engelsk, tysk, nederlandsk, fransk og spansk.",
             href: `${base}/guide`,
             done: translated,
           },

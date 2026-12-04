@@ -1,13 +1,17 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh, revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireMembership } from "@/lib/auth/dal";
 import { guideTags } from "@/lib/domain/guide";
 import { guideSlug } from "@/lib/domain/slug";
 import { PHOTO_BUCKET } from "@/lib/storage";
 import type { TablesUpdate } from "@/lib/supabase/database.types";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { translationEnabled } from "@/lib/translation/deepl";
+import { translateGuide } from "@/lib/translation/guide";
 import { syncPropertyTranslation } from "@/lib/translation/service";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
@@ -129,6 +133,13 @@ export async function setPropertyPublished(
     return { ok: false, message: GENERIC_ERROR };
   }
   invalidateGuide(data);
+  if (published && translationEnabled()) {
+    // Translate anything still missing right after publishing, without making the host wait.
+    after(async () => {
+      const result = await translateGuide(createAdminClient(), data.id);
+      if (result.translated > 0) for (const tag of guideTags(data)) revalidateTag(tag, { expire: 0 });
+    });
+  }
   refresh();
   return { ok: true };
 }

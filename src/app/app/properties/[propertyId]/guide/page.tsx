@@ -83,6 +83,7 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
       organizationId={organizationId}
       starterTopics={starterTopics}
       hasPropertyType={propertyType !== null}
+      published={property.status === "published"}
       otherProperties={properties.filter((p) => p.id !== propertyId).map((p) => ({ id: p.id, name: p.name }))}
     />
   );

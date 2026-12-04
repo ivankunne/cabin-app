@@ -58,6 +58,7 @@ export function KnowledgeBoard({
   starterTopics = [],
   hasPropertyType = true,
   otherProperties = [],
+  published = false,
 }: {
   propertyId: string;
   items: BoardItem[];
@@ -70,6 +71,8 @@ export function KnowledgeBoard({
   hasPropertyType?: boolean;
   /** Other places in the organisation, for "copy to…". */
   otherProperties?: { id: string; name: string }[];
+  /** Published guides are translated automatically within the hour. */
+  published?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ item: EditableItem | null; category: KnowledgeCategory } | null>(null);
@@ -176,8 +179,8 @@ export function KnowledgeBoard({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 py-3 text-sm">
             <span className="flex items-center gap-2 text-fg">
               <Languages className="size-4 text-brand" aria-hidden="true" />
-              {untranslatedCount} {untranslatedCount === 1 ? "punkt mangler" : "punkter mangler"} oversettelse – utenlandske
-              gjester ser den norske teksten.
+              {untranslatedCount} {untranslatedCount === 1 ? "punkt er" : "punkter er"} ikke oversatt ennå.{" "}
+              {published ? "Det skjer automatisk innen en time." : "Det skjer automatisk når du publiserer."}
             </span>
             <Button
               size="sm"

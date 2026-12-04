@@ -38,8 +38,8 @@ async function Preview({ params, searchParams }: Props) {
       </div>
       {!isCompleteIn(guide, lang) && (
         <p className="bg-warning-soft px-4 py-2 text-center text-sm text-warning">
-          Guiden er ikke ferdig oversatt til {(TRANSLATION_LOCALE_LABELS[lang as TranslationLocale] ?? lang).toLowerCase()}. Gjestene ser den på engelsk eller norsk i
-          stedet – trykk «Oversett nå» under Guide.
+          Guiden er ikke ferdig oversatt til {(TRANSLATION_LOCALE_LABELS[lang as TranslationLocale] ?? lang).toLowerCase()}. Gjestene ser den på engelsk eller norsk til
+          oversettelsen er klar – den lages automatisk når guiden er publisert.
         </p>
       )}
       <GuideView guide={guide} locale={lang} preview={guide.property.status !== "published"} />

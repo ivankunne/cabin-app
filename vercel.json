@@ -6,6 +6,12 @@
       "timezone": "Europe/Oslo",
       "path": "/api/cron/calendar",
       "requestMethod": "GET"
+    },
+    "translation-backfill": {
+      "schedule": "40 * * * *",
+      "timezone": "Europe/Oslo",
+      "path": "/api/cron/translations",
+      "requestMethod": "GET"
     }
   }
 }

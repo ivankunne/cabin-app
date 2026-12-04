@@ -11,7 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 import { type ActionResult, fieldErrors, uuid } from "@/lib/validation/common";
 import { translationEnabled } from "@/lib/translation/deepl";
 import { TRANSLATION_LOCALES } from "@/lib/translation/locales";
-import { saveHostTranslation, syncItemTranslations, syncPropertyTranslation } from "@/lib/translation/service";
+import { translateGuide } from "@/lib/translation/guide";
+import { saveHostTranslation, syncItemTranslations } from "@/lib/translation/service";
 import { knowledgeItemSchema } from "@/lib/validation/knowledge";
 
 const GENERIC_ERROR = "Noe gikk galt. Prøv igjen om litt.";
@@ -235,21 +236,8 @@ export async function translateMissing(propertyId: string): Promise<ActionResult
   await requireMembership();
   if (!uuid.safeParse(propertyId).success) return { ok: false, message: GENERIC_ERROR };
   if (!translationEnabled()) return { ok: false, message: "Automatisk oversettelse er ikke aktivert." };
-  const supabase = await createClient();
-  const { data: items, error } = await supabase
-    .from("knowledge_items")
-    .select("id, title, body, status, visibility, category")
-    .eq("property_id", propertyId);
-  if (error) return { ok: false, message: GENERIC_ERROR };
-  const result = await syncItemTranslations(supabase, propertyId, items);
+  const result = await translateGuide(await createClient(), propertyId);
   if (result.failed) return { ok: false, message: "Oversettelsen feilet. Prøv igjen om litt." };
-  // The tagline and welcome note are part of the guide too.
-  const { data: property } = await supabase
-    .from("properties")
-    .select("id, tagline, welcome_message, content_language")
-    .eq("id", propertyId)
-    .maybeSingle();
-  if (property) await syncPropertyTranslation(supabase, property);
   await invalidateForProperty(propertyId);
   refresh();
   return { ok: true, data: { translated: result.translated } };

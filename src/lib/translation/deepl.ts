@@ -16,13 +16,36 @@ export function translationEnabled(): boolean {
 
 const MAX_TEXTS_PER_REQUEST = 50;
 
+function apiHost(key: string) {
+  return key.endsWith(":fx") ? "https://api-free.deepl.com" : "https://api.deepl.com";
+}
+
+/** Characters used and allowed this billing period, or null if unknown. */
+export async function deeplUsage(): Promise<{ used: number; limit: number } | null> {
+  const key = process.env.DEEPL_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`${apiHost(key)}/v2/usage`, {
+      headers: { Authorization: `DeepL-Auth-Key ${key}` },
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { character_count?: number; character_limit?: number };
+    if (typeof json.character_count !== "number" || typeof json.character_limit !== "number") return null;
+    return { used: json.character_count, limit: json.character_limit };
+  } catch {
+    return null;
+  }
+}
+
 export async function translateTexts(
   texts: string[],
   { source = "NB", target = "EN-GB" }: { source?: string; target?: string } = {},
 ): Promise<string[]> {
   const key = process.env.DEEPL_API_KEY;
   if (!key) throw new Error("DEEPL_API_KEY is not set");
-  const host = key.endsWith(":fx") ? "https://api-free.deepl.com" : "https://api.deepl.com";
+  const host = apiHost(key);
 
   const out: string[] = [];
   for (let i = 0; i < texts.length; i += MAX_TEXTS_PER_REQUEST) {
