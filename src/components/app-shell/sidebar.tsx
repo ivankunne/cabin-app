@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +18,7 @@ export function SidebarContent() {
       <nav aria-label="Hovedmeny" className="grid gap-6">
         <div className="grid gap-0.5">
           <NavLink href="/app" exact>
-            Oversikt
+            <CalendarCheck className="size-4 text-fg-subtle" aria-hidden="true" />I dag
           </NavLink>
           <NotificationBell />
         </div>

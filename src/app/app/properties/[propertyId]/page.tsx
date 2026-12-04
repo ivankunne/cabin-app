@@ -1,6 +1,8 @@
 import { ArrowRight, MessageCircleQuestion, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CopyButton } from "@/components/common/copy-button";
+import { type FeatureStep, FeatureChecklist } from "@/components/properties/feature-checklist";
 import { PublishPanel } from "@/components/properties/publish-panel";
 import { ReadinessChecklist } from "@/components/properties/readiness-checklist";
 import { ReadinessMeter } from "@/components/properties/readiness-meter";
@@ -8,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getRecentActivity } from "@/lib/data/insights";
 import { getKnowledgeItems, getProperty, getPropertyReadiness } from "@/lib/data/properties";
+import { getStaysOverview, osloToday } from "@/lib/data/stays";
+import { stayDay } from "@/lib/domain/stays";
+import { hasTranslations } from "@/lib/data/translations";
 import { siteUrl } from "@/lib/env";
 import { timeAgo } from "@/lib/format";
 
@@ -21,12 +26,69 @@ export default function PropertyOverviewPage({ params }: PageProps<"/app/propert
 
 async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]">, "params">) {
   const { propertyId } = await params;
-  const [property, readiness, items, activity] = await Promise.all([
+  const [property, readiness, items, activity, bookings, translated] = await Promise.all([
     getProperty(propertyId),
     getPropertyReadiness(propertyId),
     getKnowledgeItems(propertyId),
     getRecentActivity(propertyId),
+    getStaysOverview(propertyId),
+    hasTranslations(propertyId),
   ]);
+  const today = osloToday();
+  // On a changeover day the arriving guests matter most.
+  const nextStay =
+    bookings.stays.find((s) => s.check_in === today) ??
+    bookings.stays.find((s) => s.check_in < today && s.check_out > today) ??
+    bookings.stays.find((s) => s.check_in > today);
+  const base = `/app/properties/${propertyId}`;
+  const featureSteps: FeatureStep[] = [
+    {
+      key: "type",
+      label: "Velg type sted",
+      description: "Da foreslår vi det gjester ofte spør om på steder som ditt.",
+      href: `${base}/details`,
+      done: Boolean(property.property_type),
+    },
+    {
+      key: "calendar",
+      label: "Koble til Airbnb- eller Booking-kalenderen",
+      description: "Nye bookinger kommer inn av seg selv, hver med sin egen gjestelenke.",
+      href: `${base}/stays`,
+      done: bookings.feeds.length > 0,
+    },
+    {
+      key: "stay-only",
+      label: "Skjul dørkoden for andre enn gjestene",
+      description: "Merk punkter som «Kun for gjester med booking-lenke» når du redigerer dem i guiden.",
+      href: `${base}/guide`,
+      done: items.some((i) => i.stay_only),
+    },
+    {
+      key: "cleaner",
+      label: "Lag lenke for renhold",
+      description: "Renholderen ser neste skifte og kan melde fra med bilde.",
+      href: `${base}/cleaning`,
+      done: property.cleaner_enabled,
+    },
+    ...(property.content_language === "nb"
+      ? [
+          {
+            key: "translate",
+            label: "Oversett guiden",
+            description: "Utenlandske gjester leser guiden og får svar på sitt eget språk.",
+            href: `${base}/guide`,
+            done: translated,
+          },
+        ]
+      : []),
+    {
+      key: "share",
+      label: "Send lenken til gjestene",
+      description: "Ferdige meldinger for Airbnb, Booking.com og SMS, og QR-kode til veggen.",
+      href: `${base}/share`,
+      done: property.status === "published" && (bookings.stays.length > 0 || activity.questions.length > 0),
+    },
+  ];
   const suggestions = items.filter((i) => i.status === "suggested").length;
   const guestItems = items.filter((i) => i.status !== "suggested").length;
   const guideUrl = `${siteUrl()}/stay/${property.slug}`;
@@ -41,6 +103,8 @@ async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]
           guideUrl={guideUrl}
           essentialsDone={readiness.essentialsDone}
         />
+
+        {nextStay && <NextStayCard stay={nextStay} today={today} link={`${siteUrl()}/s/${nextStay.token}`} href={`${base}/stays`} />}
 
         {suggestions > 0 && (
           <Link
@@ -129,14 +193,34 @@ async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]
         </section>
       </div>
 
-      <aside aria-labelledby="readiness-heading" className="content-start">
+      <aside aria-labelledby="readiness-heading" className="grid content-start gap-6">
         <div className="rounded-lg border border-border bg-surface p-5 shadow-xs">
           <h2 id="readiness-heading" className="font-medium text-fg">
             Hva gjestene trenger
           </h2>
           <ReadinessMeter className="mt-3" done={readiness.done} total={readiness.total} />
-          <div className="mt-2">
-            <ReadinessChecklist propertyId={property.id} readiness={readiness} />
+          {readiness.done === readiness.total ? (
+            <details className="group mt-3">
+              <summary className="cursor-pointer text-sm text-fg-muted hover:text-fg">
+                Alt det viktigste er på plass – vis listen
+              </summary>
+              <div className="mt-2">
+                <ReadinessChecklist propertyId={property.id} readiness={readiness} />
+              </div>
+            </details>
+          ) : (
+            <div className="mt-2">
+              <ReadinessChecklist propertyId={property.id} readiness={readiness} />
+            </div>
+          )}
+        </div>
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-xs">
+          <h2 className="font-medium text-fg">Få mer ut av Hostwell</h2>
+          <p className="mt-1 text-sm text-fg-subtle">
+            {featureSteps.filter((s) => s.done).length} av {featureSteps.length} tatt i bruk
+          </p>
+          <div className="mt-1">
+            <FeatureChecklist steps={featureSteps} />
           </div>
         </div>
       </aside>
@@ -153,5 +237,42 @@ function OverviewSkeleton() {
       </div>
       <Skeleton className="h-96" />
     </div>
+  );
+}
+
+function NextStayCard({
+  stay,
+  today,
+  link,
+  href,
+}: {
+  stay: { guest_name: string | null; check_in: string; check_out: string };
+  today: string;
+  link: string;
+  href: string;
+}) {
+  const label = stay.check_in === today ? "Ankommer i dag" : stay.check_in < today ? "Gjester nå" : "Neste gjest";
+  return (
+    <section aria-labelledby="next-stay-heading" className="rounded-lg border border-border bg-surface p-5 shadow-xs">
+      <p id="next-stay-heading" className="eyebrow">
+        {label}
+      </p>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-display-tight truncate text-2xl text-fg">{stay.guest_name ?? "Gjest uten navn"}</p>
+          <p className="text-sm text-fg-muted">
+            {stayDay(stay.check_in)} – {stayDay(stay.check_out)}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton value={link} size="sm" label="Kopier gjestelenke" />
+          <Button variant="ghost" size="sm" asChild>
+            <Link href={href}>
+              Meldinger og bookinger <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }

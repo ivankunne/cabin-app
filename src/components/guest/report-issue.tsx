@@ -15,10 +15,11 @@ import { sendFeedback } from "./send-feedback";
  * with a photo. The host gets an urgent notification (and email).
  */
 export function ReportIssue() {
-  const { slug, locale, preview, getSessionId } = useGuest();
+  const { slug, locale, preview, getSessionId, panel, setPanel } = useGuest();
   const t = guestDictionary(locale);
   const input = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const open = panel === "report";
+  const setOpen = (next: boolean) => setPanel(next ? "report" : null);
   const [message, setMessage] = useState("");
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");

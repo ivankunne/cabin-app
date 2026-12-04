@@ -2,39 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isSectionActive, PLACE_SECTIONS, type PlaceBadges, SectionBadge } from "@/components/app-shell/place-sections";
 import { cn } from "@/lib/utils";
 
-const TABS = [
-  { segment: "", label: "Oversikt" },
-  { segment: "/guide", label: "Guide" },
-  { segment: "/stays", label: "Bookinger" },
-  { segment: "/details", label: "Detaljer og bilder" },
-  { segment: "/insights", label: "Innsikt" },
-  { segment: "/share", label: "Del" },
-] as const;
-
-export function PropertyTabs({ propertyId }: { propertyId: string }) {
+/** Section tabs for phones and tablets; on large screens the sidebar shows the same sections. */
+export function PropertyTabs({ propertyId, badges }: { propertyId: string; badges?: PlaceBadges }) {
   const pathname = usePathname();
   const base = `/app/properties/${propertyId}`;
   return (
-    <nav aria-label="Stedets sider" className="-mx-(--space-gutter) overflow-x-auto px-(--space-gutter)">
+    <nav aria-label="Stedets sider" className="-mx-(--space-gutter) overflow-x-auto px-(--space-gutter) [scrollbar-width:none] lg:hidden">
       <ul className="flex min-w-max gap-1 border-b border-border">
-        {TABS.map((tab) => {
-          const href = `${base}${tab.segment}`;
-          const active = tab.segment === "" ? pathname === base || pathname === `${base}/setup` : pathname.startsWith(href);
+        {PLACE_SECTIONS.map((tab) => {
+          const active = isSectionActive(pathname, base, tab.segment);
           return (
             <li key={tab.label}>
               <Link
-                href={href}
+                href={`${base}${tab.segment}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative -mb-px inline-flex h-10 items-center border-b-2 px-3 text-sm transition-fast transition-colors",
+                  "relative -mb-px inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-sm transition-fast transition-colors",
                   active
                     ? "border-brand font-medium text-fg"
                     : "border-transparent text-fg-muted hover:border-border-strong hover:text-fg",
                 )}
               >
                 {tab.label}
+                <SectionBadge segment={tab.segment} badges={badges} />
               </Link>
             </li>
           );

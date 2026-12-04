@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarDays, Clock, KeyRound, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, Clock, KeyRound, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
 import Image from "next/image";
 import { LogoMark } from "@/components/brand/logo";
 import { AMENITIES, isAmenity } from "@/lib/domain/amenities";
@@ -9,6 +9,7 @@ import { guestDictionary } from "@/lib/i18n/guest-dictionary";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { photoUrl } from "@/lib/storage";
 import { Assistant } from "./assistant";
+import { GuestDock } from "./guest-dock";
 import { GuestProvider } from "./guest-context";
 import { ItemLink } from "./item-link";
 import { LanguageSwitch } from "./language-switch";
@@ -25,12 +26,15 @@ export function GuideView({
   locale,
   preview = false,
   stayToken,
+  today,
 }: {
   guide: GuestGuide;
   locale: GuestLocale;
   preview?: boolean;
   /** Rendering a booking's stay link. */
   stayToken?: string;
+  /** Today's date (Europe/Oslo) — stay links put arrival or departure first on those days. */
+  today?: string;
 }) {
   const t = guestDictionary(locale);
   const { property, photos, items } = guide;
@@ -44,10 +48,12 @@ export function GuideView({
   const textLang = (translated: unknown) => (translated ? locale : contentLang);
   const anyTranslated = Boolean(tTagline || tWelcome) || items.some((i) => show(i).translated);
   const featured = items.filter((i) => i.featured);
-  const sections = GUEST_CATEGORY_ORDER.map((category) => ({
-    category,
-    items: items.filter((i) => i.category === category),
-  })).filter((s) => s.items.length > 0 || (s.category === "about" && property.amenities.length > 0));
+  const focus = guide.stay && today ? stayFocus(guide.stay, today) : null;
+  const order = focus ? [focus, ...GUEST_CATEGORY_ORDER.filter((c) => c !== focus)] : GUEST_CATEGORY_ORDER;
+  const sections = order
+    .map((category) => ({ category, items: items.filter((i) => i.category === category) }))
+    .filter((s) => s.items.length > 0 || (s.category === "about" && property.amenities.length > 0));
+  const focusSection = focus && sections.some((s) => s.category === focus) ? focus : null;
   const amenities = property.amenities.filter(isAmenity);
   const meta = [
     property.area,
@@ -97,11 +103,25 @@ export function GuideView({
               {property.name}
             </h1>
             {meta.length > 0 && <p className="mt-3 text-md text-fg-muted">{meta.join(" · ")}</p>}
-            {guide.stay && <StayCard stay={guide.stay} locale={locale} />}
             {tagline && (
               <p className="mt-2 text-lg text-fg" lang={textLang(tTagline)}>
                 {tagline}
               </p>
+            )}
+            {guide.stay && <StayCard stay={guide.stay} locale={locale} />}
+            {focusSection && (
+              <a
+                href={`#${focusSection}`}
+                className="mt-4 flex items-center gap-3 rounded-xl bg-brand px-5 py-4 text-on-brand transition-fast transition-colors hover:bg-brand-hover"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{focusSection === "arrival" ? t.todayArrival : t.todayDeparture}</span>
+                  <span className="block text-sm opacity-85">
+                    {focusSection === "arrival" ? t.todayArrivalHint : t.todayDepartureHint}
+                  </span>
+                </span>
+                <ArrowDown className="size-5 shrink-0" aria-hidden="true" />
+              </a>
             )}
             {welcomeMessage && (
               <figure className="mt-8 border-l-2 border-accent-decor pl-5" lang={textLang(tWelcome)}>
@@ -203,7 +223,7 @@ export function GuideView({
                       title={shown.title}
                       trackAs={item.title}
                       lang={shown.lang}
-                      defaultOpen={sectionItems.length === 1 || Boolean(item.stayOnly)}
+                      defaultOpen={sectionItems.length === 1 || Boolean(item.stayOnly) || category === focusSection}
                     >
                       {item.stayOnly && (
                         <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
@@ -283,6 +303,7 @@ export function GuideView({
         </main>
       </div>
 
+      <GuestDock hasWifi={Boolean(property.wifiNetwork)} hostPhone={property.hostPhone} />
       <Assistant
         guide={guide}
         items={items.map((i) => ({ id: i.id, title: show(i).title }))}
@@ -291,6 +312,18 @@ export function GuideView({
       />
     </GuestProvider>
   );
+}
+
+/** On a stay link: arrival info first around arrival, the departure checklist first around departure. */
+function stayFocus(stay: GuideStay, today: string): "arrival" | "departure" | null {
+  const shift = (iso: string, days: number) => {
+    const d = new Date(`${iso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  if (today >= shift(stay.checkIn, -1) && today <= stay.checkIn) return "arrival";
+  if (today >= shift(stay.checkOut, -1) && today <= stay.checkOut) return "departure";
+  return null;
 }
 
 function StayCard({ stay, locale }: { stay: GuideStay; locale: GuestLocale }) {

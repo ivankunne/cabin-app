@@ -1,11 +1,10 @@
 import { CalendarDays } from "lucide-react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { FormAlert } from "@/components/form/form-alert";
 import { AddStayDialog } from "@/components/stays/add-stay-dialog";
 import { CalendarFeeds } from "@/components/stays/calendar-feeds";
-import { CleanerLink } from "@/components/stays/cleaner-link";
-import { OperationReports } from "@/components/stays/operation-reports";
 import { StayList } from "@/components/stays/stay-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getProperty } from "@/lib/data/properties";
@@ -28,7 +27,8 @@ export default function StaysPage({ params }: Props) {
 async function Stays({ params }: Pick<Props, "params">) {
   const { propertyId } = await params;
   const property = await getProperty(propertyId);
-  const { stays, feeds, reports } = await getStaysOverview(property.id);
+  const { stays, feeds } = await getStaysOverview(property.id);
+  await connection(); // "today" is request-time data
   const today = osloToday();
   const base = siteUrl();
   const feedLabels = new Map(feeds.map((f) => [f.id, f.label]));
@@ -88,24 +88,6 @@ async function Stays({ params }: Pick<Props, "params">) {
         <CalendarFeeds propertyId={property.id} feeds={feeds} />
       </section>
 
-      <section className="grid gap-4">
-        <div>
-          <h2 className="font-display-tight text-xl text-fg">Renhold</h2>
-          <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-            Renholderen ser neste skifte og notatene dine under «Drift», og kan melde fra rett til deg.
-          </p>
-        </div>
-        <CleanerLink
-          propertyId={property.id}
-          url={property.cleaner_enabled && property.cleaner_token ? `${base}/c/${property.cleaner_token}` : null}
-        />
-        {reports.length > 0 && (
-          <div className="grid gap-2">
-            <h3 className="text-sm font-medium text-fg-muted">Siste meldinger fra renhold</h3>
-            <OperationReports reports={reports} />
-          </div>
-        )}
-      </section>
     </div>
   );
 }

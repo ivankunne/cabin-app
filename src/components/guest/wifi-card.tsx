@@ -11,7 +11,7 @@ export function WifiCard({ network, password }: { network: string; password: str
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="col-span-2 rounded-lg border border-border bg-surface p-4">
+    <div id="wifi" tabIndex={-1} className="col-span-2 scroll-mt-24 rounded-lg border border-border bg-surface p-4 outline-none focus-visible:ring-2 focus-visible:ring-brand">
       <p className="flex items-center gap-2 text-sm font-medium text-fg-muted">
         <Wifi className="size-4 text-brand" aria-hidden="true" /> {t.wifi}
       </p>

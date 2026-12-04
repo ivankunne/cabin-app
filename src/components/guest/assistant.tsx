@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, Check, Loader2, MessageCircle, Phone, ThumbsDown, ThumbsUp, WifiOff } from "lucide-react";
+import { ArrowUp, BookOpen, Check, Loader2, Phone, ThumbsDown, ThumbsUp, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { answerFromGuide } from "@/lib/assistant/engine";
@@ -38,9 +38,10 @@ export function Assistant({
   hostPhone: string | null;
   suggestions: string[];
 }) {
-  const { slug, stayToken, locale, preview, getSessionId, track } = useGuest();
+  const { slug, stayToken, locale, preview, getSessionId, track, panel, setPanel } = useGuest();
   const t = guestDictionary(locale);
-  const [open, setOpen] = useState(false);
+  const open = panel === "assistant";
+  const setOpen = (next: boolean) => setPanel(next ? "assistant" : null);
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -127,23 +128,6 @@ export function Assistant({
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-sticky) px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(true);
-            track("open_assistant");
-          }}
-          className="pointer-events-auto mx-auto flex h-14 w-full max-w-(--container-guide) items-center gap-3 rounded-full border border-border bg-surface pr-2 pl-5 text-left shadow-lg transition-base transition-[box-shadow,transform] hover:shadow-md active:scale-[0.99]"
-        >
-          <MessageCircle className="size-5 shrink-0 text-brand" aria-hidden="true" />
-          <span className="flex-1 truncate text-md text-fg-subtle">{t.askPlaceholder}</span>
-          <span className="flex size-10 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden="true">
-            <ArrowUp className="size-5" />
-          </span>
-        </button>
-      </div>
-
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"

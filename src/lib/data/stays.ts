@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { requireMembership } from "@/lib/auth/dal";
 import type { Tables } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +20,7 @@ export function osloToday(): string {
 
 /** Bookings that haven't ended (plus the last two weeks), calendar feeds and cleaner reports. */
 export async function getStaysOverview(propertyId: string) {
+  await connection();
   await requireMembership();
   const supabase = await createClient();
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);

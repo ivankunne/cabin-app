@@ -32,7 +32,12 @@ type GuestContextValue = {
   track: (type: "open_section" | "copy_wifi" | "open_assistant" | "call_host", target?: string) => void;
   /** The guide has been stored on this device for offline use. */
   savedOffline: boolean;
+  /** Which overlay is open — the dock, the page and the overlays share it. */
+  panel: GuestPanel;
+  setPanel: (panel: GuestPanel) => void;
 };
+
+export type GuestPanel = "assistant" | "report" | null;
 
 const GuestContext = createContext<GuestContextValue | null>(null);
 
@@ -49,7 +54,7 @@ export function GuestProvider({
   preview: boolean;
   children: React.ReactNode;
 }) {
-  const base = useMemo<Omit<GuestContextValue, "savedOffline">>(() => {
+  const base = useMemo<Omit<GuestContextValue, "savedOffline" | "panel" | "setPanel">>(() => {
     let sessionId: string | null = null;
     const getSessionId = () => (sessionId ??= readSessionId());
     const send = (type: string, target?: string) => {
@@ -64,7 +69,8 @@ export function GuestProvider({
   }, [slug, stayToken, locale, preview]);
 
   const savedOffline = useOfflineGuide(preview);
-  const value = useMemo<GuestContextValue>(() => ({ ...base, savedOffline }), [base, savedOffline]);
+  const [panel, setPanel] = useState<GuestPanel>(null);
+  const value = useMemo<GuestContextValue>(() => ({ ...base, savedOffline, panel, setPanel }), [base, savedOffline, panel]);
 
   // One "view" per session per day.
   useEffect(() => {

@@ -1,8 +1,10 @@
-import { ArrowUpRight, ImageIcon, Plus, Sparkles } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CheckCircle2, ImageIcon, Plus, Sparkles } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { type AttentionItem, AttentionList } from "@/components/today/attention-list";
+import { WeekBookings } from "@/components/today/week-bookings";
 import { CreatePropertyForm } from "@/components/properties/create-property-form";
 import { ReadinessMeter } from "@/components/properties/readiness-meter";
 import { StatusBadge } from "@/components/properties/status-badge";
@@ -10,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { photos } from "@/assets/photos";
 import { requireMembership } from "@/lib/auth/dal";
+import { getOrgActivity } from "@/lib/data/activity";
 import { listProperties } from "@/lib/data/properties";
+import { siteUrl } from "@/lib/env";
 import { photoUrl } from "@/lib/storage";
 
 export default function DashboardPage() {
@@ -28,70 +32,168 @@ async function Dashboard() {
     return <FirstRun email={user.email} />;
   }
 
+  const activity = await getOrgActivity();
+  const { today } = activity;
+  const names = new Map(properties.map((p) => [p.id, p.name]));
+  const placeName = (id: string) => names.get(id) ?? "Ukjent sted";
+  const base = siteUrl();
+
+  const attention: AttentionItem[] = [
+    ...activity.guestIssues.map((f) => ({
+      type: f.kind === "issue" ? ("guest_issue" as const) : ("missing_info" as const),
+      id: f.id,
+      place: placeName(f.property_id),
+      placeId: f.property_id,
+      message: f.message,
+      context: f.context,
+      photo: f.photo_path,
+      at: f.created_at,
+    })),
+    ...activity.cleanerReports.map((r) => ({
+      type: r.kind === "issue" ? ("cleaner_issue" as const) : ("cleaner_restock" as const),
+      id: r.id,
+      place: placeName(r.property_id),
+      placeId: r.property_id,
+      message: r.message,
+      who: r.reporter_name,
+      photo: r.photo_path,
+      at: r.created_at,
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  // Unanswered questions and suggestions are grouped per place.
+  for (const p of properties) {
+    const questions = activity.unanswered.filter((q) => q.property_id === p.id);
+    if (questions.length > 0) {
+      attention.push({
+        type: "unanswered",
+        id: p.id,
+        place: p.name,
+        placeId: p.id,
+        count: questions.length,
+        latest: questions[0].question,
+        at: questions[0].created_at,
+      });
+    }
+    if (p.pendingSuggestions > 0) {
+      attention.push({ type: "suggestions", id: p.id, place: p.name, placeId: p.id, count: p.pendingSuggestions });
+    }
+  }
+
+  const bookings = activity.stays.flatMap((s) => {
+    const row = { guest: s.guest_name, place: placeName(s.property_id), placeId: s.property_id, link: `${base}/s/${s.token}` };
+    return [
+      ...(s.check_in >= today ? [{ ...row, key: `${s.id}:in`, kind: "in" as const, date: s.check_in }] : []),
+      ...(s.check_out >= today ? [{ ...row, key: `${s.id}:out`, kind: "out" as const, date: s.check_out }] : []),
+    ];
+  });
+  const weekEnd = new Date(`${today}T12:00:00Z`);
+  weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
+  const weekRows = bookings.filter((b) => b.date <= weekEnd.toISOString().slice(0, 10));
+  const todayLabel = new Intl.DateTimeFormat("nb-NO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${today}T12:00:00Z`));
+  const firstUnpublished = properties.find((p) => p.status !== "published");
+
   return (
-    <div className="grid gap-10">
+    <div className="grid gap-12">
       <PageHeader
-        title="Dine steder"
-        description="Hold guidene oppdatert – endringer vises for gjestene med en gang."
+        eyebrow={todayLabel}
+        title="I dag"
+        description={
+          attention.length === 0
+            ? "Alt er i orden. Her samles det som trenger deg – fra gjester, renholdere og kalenderen."
+            : `${attention.length} ting trenger deg.`
+        }
         actions={
-          <Button asChild>
+          <Button variant="outline" asChild>
             <Link href="/app/properties/new">
               <Plus aria-hidden="true" /> Legg til sted
             </Link>
           </Button>
         }
       />
-      <ul className="grid gap-4">
-        {properties.map((property) => (
-          <li key={property.id}>
+
+      <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:gap-10">
+        <section aria-labelledby="attention-heading" className="grid content-start gap-3">
+          <h2 id="attention-heading" className="font-display-tight text-xl text-fg">
+            Trenger deg
+          </h2>
+          {attention.length > 0 ? (
+            <AttentionList items={attention} />
+          ) : (
+            <div className="flex items-start gap-3 rounded-lg bg-success-soft px-5 py-5 text-success">
+              <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <p>Ingen åpne problemer eller ubesvarte spørsmål. Godt jobbet!</p>
+            </div>
+          )}
+          {firstUnpublished && (
             <Link
-              href={`/app/properties/${property.id}`}
-              className="group grid gap-5 rounded-lg border border-border bg-surface p-4 shadow-xs transition-base transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center"
+              href={`/app/properties/${firstUnpublished.id}`}
+              className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong px-4 py-3 text-sm text-fg-muted hover:border-brand hover:text-fg"
             >
-              <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-surface-sunken">
-                {property.coverPath ? (
-                  <Image
-                    src={photoUrl(property.coverPath)}
-                    alt=""
-                    fill
-                    sizes="(min-width: 40rem) 10rem, 100vw"
-                    className="object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-fg-subtle">
-                    <ImageIcon className="size-6" aria-hidden="true" />
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={property.status} />
-                  {property.pendingSuggestions > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
-                      <Sparkles className="size-3" aria-hidden="true" />
-                      {property.pendingSuggestions} forslag å se over
-                    </span>
+              <Sparkles className="size-4 shrink-0 text-brand" aria-hidden="true" />
+              <span className="flex-1">
+                <strong className="font-medium text-fg">{firstUnpublished.name}</strong> er ikke publisert ennå – gjør den
+                klar og del lenken.
+              </span>
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+            </Link>
+          )}
+        </section>
+
+        <section aria-labelledby="week-heading" className="grid content-start gap-3">
+          <h2 id="week-heading" className="font-display-tight text-xl text-fg">
+            Neste 7 dager
+          </h2>
+          {weekRows.length > 0 ? (
+            <WeekBookings rows={weekRows} today={today} />
+          ) : (
+            <div className="rounded-lg bg-surface-sunken px-5 py-5 text-sm text-fg-muted">
+              <p>Ingen inn- eller utsjekk denne uken.</p>
+              <Link
+                href={`/app/properties/${properties[0].id}/stays`}
+                className="mt-2 inline-flex items-center gap-1 font-medium text-brand underline-offset-4 hover:underline"
+              >
+                <CalendarDays className="size-4" aria-hidden="true" /> Koble til Airbnb- eller Booking-kalenderen
+              </Link>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section aria-labelledby="places-heading" className="grid gap-3">
+        <h2 id="places-heading" className="font-display-tight text-xl text-fg">
+          Dine steder
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {properties.map((property) => (
+            <li key={property.id}>
+              <Link
+                href={`/app/properties/${property.id}`}
+                className="group grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-4 rounded-lg border border-border bg-surface p-3 shadow-xs transition-base transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm"
+              >
+                <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-surface-sunken">
+                  {property.coverPath ? (
+                    <Image src={photoUrl(property.coverPath)} alt="" fill sizes="5.5rem" className="object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-fg-subtle">
+                      <ImageIcon className="size-5" aria-hidden="true" />
+                    </div>
                   )}
                 </div>
-                <h2 className="font-display-tight mt-2 truncate text-2xl text-fg">{property.name}</h2>
-                {property.area && <p className="text-sm text-fg-muted">{property.area}</p>}
-                <ReadinessMeter
-                  className="mt-4 max-w-xs"
-                  done={property.readiness.done}
-                  total={property.readiness.total}
-                />
-              </div>
-              <span className="hidden items-center gap-1 text-sm font-medium text-brand sm:inline-flex">
-                Åpne
-                <ArrowUpRight
-                  className="size-4 transition-transform transition-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  aria-hidden="true"
-                />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <div className="min-w-0">
+                  <StatusBadge status={property.status} />
+                  <p className="mt-1 truncate font-medium text-fg group-hover:text-brand">{property.name}</p>
+                  <ReadinessMeter className="mt-2" done={property.readiness.done} total={property.readiness.total} />
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

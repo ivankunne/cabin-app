@@ -7,7 +7,7 @@ import { NotificationBell } from "@/components/app-shell/notification-bell";
 import { SidebarContent } from "@/components/app-shell/sidebar";
 
 export const metadata: Metadata = {
-  title: { default: "Oversikt", template: `%s · ${brand.name}` },
+  title: { default: "I dag", template: `%s · ${brand.name}` },
   robots: { index: false, follow: false },
 };
 
@@ -25,7 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-(--z-header) flex h-(--header-height) items-center justify-between border-b border-border-subtle bg-bg/95 px-4 lg:hidden">
-          <Link href="/app" aria-label="Oversikt" className="rounded-sm">
+          <Link href="/app" aria-label="I dag" className="rounded-sm">
             <LogoMark />
           </Link>
           <div className="flex items-center gap-1">

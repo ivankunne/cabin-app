@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { CleanerReportForm } from "@/components/cleaner/report-form";
@@ -37,6 +38,7 @@ async function Cleaner({ params }: Pick<PageProps<"/c/[token]">, "params">) {
   const { token } = await params;
   const view = await getCleanerView(token);
   if (!view) notFound();
+  await connection(); // "today" is request-time data
   const today = osloToday();
   const [next, ...later] = view.changeovers;
 

@@ -5,7 +5,8 @@ import { PropertyTabs } from "@/components/properties/property-tabs";
 import { StatusBadge } from "@/components/properties/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getProperty } from "@/lib/data/properties";
+import { EMPTY_COUNTS, getPlaceCounts } from "@/lib/data/activity";
+import { getProperty, listProperties } from "@/lib/data/properties";
 
 export default function PropertyLayout({ children, params }: LayoutProps<"/app/properties/[propertyId]">) {
   return (
@@ -20,7 +21,11 @@ export default function PropertyLayout({ children, params }: LayoutProps<"/app/p
 
 async function PropertyHeader({ params }: Pick<LayoutProps<"/app/properties/[propertyId]">, "params">) {
   const { propertyId } = await params;
-  const property = await getProperty(propertyId);
+  const [property, counts, properties] = await Promise.all([getProperty(propertyId), getPlaceCounts(), listProperties()]);
+  const badges = {
+    ...(counts[property.id] ?? EMPTY_COUNTS),
+    suggestions: properties.find((p) => p.id === property.id)?.pendingSuggestions ?? 0,
+  };
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -39,7 +44,7 @@ async function PropertyHeader({ params }: Pick<LayoutProps<"/app/properties/[pro
           </Link>
         </Button>
       </div>
-      <PropertyTabs propertyId={property.id} />
+      <PropertyTabs propertyId={property.id} badges={badges} />
     </div>
   );
 }
