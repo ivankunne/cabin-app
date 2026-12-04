@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/personvern" },
 };
 
-const UPDATED = "3. desember 2026";
+const UPDATED = "4. desember 2026";
 
 export default function PrivacyPage() {
   const contact = (
@@ -51,6 +51,15 @@ export default function PrivacyPage() {
             vise gjestene, og private driftsnotater. Private notater vises aldri for gjester.
           </li>
           <li>
+            <strong>Bookinger og kalendere:</strong> datoer for opphold, gjestenavn du selv legger inn, og
+            kalenderlenker (iCal) du kobler til fra Airbnb, Booking.com eller lignende. Vi henter bare datoer fra
+            kalenderen – plattformene deler ikke gjestenes navn eller kontaktinformasjon.
+          </li>
+          <li>
+            <strong>Varsler:</strong> hendelser vi varsler deg om i appen og på e-post (som problemer gjester melder om).
+            Du kan slå av e-postvarsler under «Konto».
+          </li>
+          <li>
             <strong>Tilbakemeldinger du sender oss</strong> via «Gi tilbakemelding».
           </li>
         </ul>
@@ -67,6 +76,14 @@ export default function PrivacyPage() {
           <li>
             <strong>Tilbakemeldinger</strong> gjesten velger å sende (vurdering av oppholdet, kommentarer, «mangler noe
             her?»), og om et svar var til hjelp.
+          </li>
+          <li>
+            <strong>Problemer gjesten melder fra om,</strong> eventuelt med et bilde gjesten selv tar. Bildet skaleres
+            ned i nettleseren før opplasting, noe som også fjerner posisjonsdata.
+          </li>
+          <li>
+            <strong>Booking-lenker:</strong> lager verten en egen lenke for et opphold, vises navnet verten har lagt inn
+            og datoene for oppholdet til den som har lenken.
           </li>
           <li>
             <strong>Enkel bruksstatistikk:</strong> at guiden ble åpnet og hvilke deler som ble lest.
@@ -87,6 +104,15 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection id="renhold" title="Opplysninger om renholdere og hjelpere">
+        <p>
+          Verten kan gi renholderen en egen lenke. Den viser bare datoer for inn- og utsjekk – aldri gjestenes navn eller
+          dørkoder. Meldinger renholderen sender (som «ferdig» eller «noe er ødelagt»), et valgfritt navn og et valgfritt
+          bilde lagres og vises for verten. Grunnlaget er vertens berettigede interesse i å drive stedet (GDPR art. 6 nr. 1
+          f).
+        </p>
+      </LegalSection>
+
       <LegalSection id="cookies" title="Informasjonskapsler og lagring i nettleseren">
         <p>Vi bruker kun det som er nødvendig for at tjenesten skal fungere:</p>
         <ul>
@@ -95,6 +121,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Språkvalg</strong> i guiden (cookien «guest_lang»), hvis gjesten velger språk selv.
+          </li>
+          <li>
+            <strong>Navnet til renholderen</strong> i nettleserens lokale lagring, hvis vedkommende fyller det inn, så
+            det ikke må skrives på nytt.
           </li>
           <li>
             <strong>Økt-ID og lagret guide</strong> i nettleserens lokale lagring, så guiden virker uten nett.
@@ -131,7 +161,11 @@ export default function PrivacyPage() {
         <ul>
           <li>Kontoopplysninger og innhold lagres så lenge kontoen finnes.</li>
           <li>
-            Gjestespørsmål, tilbakemeldinger og bruksstatistikk lagres så lenge stedet finnes i guiden, og slettes når
+            Bookinger slettes når verten sletter dem, når kalenderen fjernes, eller når en kommende booking forsvinner
+            fra kalenderen (avbestilt).
+          </li>
+          <li>
+            Gjestespørsmål, tilbakemeldinger, meldinger fra renhold og bruksstatistikk lagres så lenge stedet finnes i guiden, og slettes når
             verten sletter stedet eller kontoen.
           </li>
           <li>

@@ -45,6 +45,7 @@ export type EditableItem = {
   visibility: "guest" | "private";
   status: "suggested" | "draft" | "published";
   is_featured: boolean;
+  stay_only?: boolean;
   details: { kind?: string; url?: string | null; address?: string | null } | null;
   source?: "host" | "ai" | "import";
   source_excerpt?: string | null;
@@ -53,6 +54,8 @@ export type EditableItem = {
   >;
   question_aliases?: string[];
   image?: { path: string; alt: string | null; width: number | null; height: number | null } | null;
+  /** Placeholder for the body when starting from a suggested topic. */
+  hint?: string;
 };
 
 type FormState = {
@@ -61,6 +64,7 @@ type FormState = {
   body: string;
   visibility: "guest" | "private";
   isFeatured: boolean;
+  stayOnly: boolean;
   localKind: LocalKind;
   url: string;
   address: string;
@@ -74,6 +78,7 @@ function toFormState(item: EditableItem | null, defaultCategory: KnowledgeCatego
     body: item?.body ?? "",
     visibility: item?.visibility ?? (defaultCategory === "operations" ? "private" : "guest"),
     isFeatured: item?.is_featured ?? false,
+    stayOnly: item?.stay_only ?? false,
     localKind: kind && (LOCAL_KIND_KEYS as string[]).includes(kind) ? (kind as LocalKind) : "other",
     url: item?.details?.url ?? "",
     address: item?.details?.address ?? "",
@@ -220,6 +225,7 @@ function EditorForm({
         visibility: isPrivateArea ? "private" : form.visibility,
         status,
         isFeatured: form.isFeatured,
+        stayOnly: form.stayOnly,
         details:
           form.category === "local" ? { kind: form.localKind, url: form.url, address: form.address } : {},
         ...(imageTouched && {
@@ -313,6 +319,7 @@ function EditorForm({
               value={form.body}
               rows={9}
               maxLength={8000}
+              placeholder={item?.hint}
               onChange={(e) => set("body", e.target.value)}
               aria-invalid={Boolean(errors.body)}
               aria-describedby={describedBy(`${uid}-body`, { hint: true, error: errors.body })}
@@ -485,6 +492,23 @@ function EditorForm({
                 <span className="font-medium text-fg">Vis øverst i guiden</span>
                 <span className="block text-fg-subtle">
                   For det gjestene trenger med en gang, som nøkkelboks eller parkering.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {!isPrivateArea && form.visibility === "guest" && (
+            <label className="flex items-start gap-2.5 text-sm">
+              <Checkbox
+                checked={form.stayOnly}
+                onCheckedChange={(v) => set("stayOnly", v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium text-fg">Kun for gjester med booking-lenke</span>
+                <span className="block text-fg-subtle">
+                  For dørkoder og annet som ikke skal ligge åpent. Vises bare i lenken du lager under Bookinger, fra dagen før
+                  ankomst til dagen etter avreise.
                 </span>
               </span>
             </label>

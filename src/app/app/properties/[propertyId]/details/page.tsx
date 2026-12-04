@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isPropertyType } from "@/lib/domain/property-types";
 import { Suspense } from "react";
 import { DangerZone } from "@/components/properties/danger-zone";
 import { type DetailsValues, DetailsForm } from "@/components/properties/details-form";
@@ -43,6 +44,7 @@ async function Details({ params }: Pick<PageProps<"/app/properties/[propertyId]/
     hostPhone: property.host_phone ?? "",
     hostEmail: property.host_email ?? "",
     contentLanguage: property.content_language === "en" ? "en" : "nb",
+    propertyType: isPropertyType(property.property_type) ? property.property_type : "",
   };
 
   return (

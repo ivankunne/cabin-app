@@ -24,6 +24,8 @@ function readSessionId(): string {
 
 type GuestContextValue = {
   slug: string;
+  /** Set on a booking's stay link; the assistant then answers from that stay's guide. */
+  stayToken?: string;
   locale: GuestLocale;
   preview: boolean;
   getSessionId: () => string;
@@ -36,11 +38,13 @@ const GuestContext = createContext<GuestContextValue | null>(null);
 
 export function GuestProvider({
   slug,
+  stayToken,
   locale,
   preview,
   children,
 }: {
   slug: string;
+  stayToken?: string;
   locale: GuestLocale;
   preview: boolean;
   children: React.ReactNode;
@@ -56,8 +60,8 @@ export function GuestProvider({
         void fetch(url, { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } });
       }
     };
-    return { slug, locale, preview, getSessionId, track: send };
-  }, [slug, locale, preview]);
+    return { slug, stayToken, locale, preview, getSessionId, track: send };
+  }, [slug, stayToken, locale, preview]);
 
   const savedOffline = useOfflineGuide(preview);
   const value = useMemo<GuestContextValue>(() => ({ ...base, savedOffline }), [base, savedOffline]);

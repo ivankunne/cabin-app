@@ -11,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Guest guides contain access details; the app is private.
-      disallow: ["/app", "/stay", "/preview", "/api", "/auth"],
+      disallow: ["/app", "/stay", "/s/", "/c/", "/preview", "/api", "/auth"],
     },
     sitemap: `${siteUrl()}/sitemap.xml`,
   };

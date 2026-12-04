@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { segment: "", label: "Oversikt" },
   { segment: "/guide", label: "Guide" },
+  { segment: "/stays", label: "Bookinger" },
   { segment: "/details", label: "Detaljer og bilder" },
   { segment: "/insights", label: "Innsikt" },
   { segment: "/share", label: "Del" },

@@ -91,6 +91,7 @@ export async function updatePropertyDetails(
       host_phone: v.hostPhone,
       host_email: v.hostEmail,
       content_language: v.contentLanguage,
+      property_type: v.propertyType,
     })
     .eq("id", propertyId)
     .select("id, slug, tagline, welcome_message, content_language")

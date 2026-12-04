@@ -1,10 +1,10 @@
-import { ArrowUpRight, Clock, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock, KeyRound, LogIn, LogOut, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
 import Image from "next/image";
 import { LogoMark } from "@/components/brand/logo";
 import { AMENITIES, isAmenity } from "@/lib/domain/amenities";
 import { brand } from "@/lib/brand";
 import { CATEGORY_META, GUEST_CATEGORY_ORDER, LOCAL_KINDS, type LocalKind } from "@/lib/domain/categories";
-import { displayItem, type GuestGuide, type GuideItem } from "@/lib/domain/guide";
+import { displayItem, type GuestGuide, type GuideItem, type GuideStay } from "@/lib/domain/guide";
 import { guestDictionary } from "@/lib/i18n/guest-dictionary";
 import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { photoUrl } from "@/lib/storage";
@@ -24,10 +24,13 @@ export function GuideView({
   guide,
   locale,
   preview = false,
+  stayToken,
 }: {
   guide: GuestGuide;
   locale: GuestLocale;
   preview?: boolean;
+  /** Rendering a booking's stay link. */
+  stayToken?: string;
 }) {
   const t = guestDictionary(locale);
   const { property, photos, items } = guide;
@@ -54,7 +57,7 @@ export function GuideView({
   const hasContact = Boolean(property.hostPhone || property.hostEmail);
 
   return (
-    <GuestProvider slug={property.slug} locale={locale} preview={preview}>
+    <GuestProvider slug={property.slug} stayToken={stayToken} locale={locale} preview={preview}>
       {preview && (
         <div className="bg-warning-soft px-4 py-2 text-center text-sm font-medium text-warning">{t.previewBanner}</div>
       )}
@@ -69,7 +72,7 @@ export function GuideView({
       )}
       <div lang={locale} className="min-h-dvh pb-32">
         <header className="mx-auto flex max-w-(--container-guide) items-center justify-end px-5 pt-4">
-          <LanguageSwitch slug={property.slug} locale={locale} preview={preview} />
+          <LanguageSwitch slug={property.slug} stayToken={stayToken} locale={locale} preview={preview} />
         </header>
 
         {/* ─── Welcome ─────────────────────────────────────────── */}
@@ -94,6 +97,7 @@ export function GuideView({
               {property.name}
             </h1>
             {meta.length > 0 && <p className="mt-3 text-md text-fg-muted">{meta.join(" · ")}</p>}
+            {guide.stay && <StayCard stay={guide.stay} locale={locale} />}
             {tagline && (
               <p className="mt-2 text-lg text-fg" lang={textLang(tTagline)}>
                 {tagline}
@@ -199,8 +203,13 @@ export function GuideView({
                       title={shown.title}
                       trackAs={item.title}
                       lang={shown.lang}
-                      defaultOpen={sectionItems.length === 1}
+                      defaultOpen={sectionItems.length === 1 || Boolean(item.stayOnly)}
                     >
+                      {item.stayOnly && (
+                        <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
+                          <KeyRound className="size-3.5" aria-hidden="true" /> {t.stayOnlyBadge}
+                        </p>
+                      )}
                       {category === "local" && <LocalMeta item={item} locale={locale} />}
                       {item.image && (
                         <Image
@@ -268,7 +277,7 @@ export function GuideView({
                 <LogoMark className="size-4 text-fg-subtle" />
                 <span className="font-medium text-fg-muted">{brand.name}</span>
               </p>
-              <LanguageSwitch slug={property.slug} locale={locale} preview={preview} placement="up" />
+              <LanguageSwitch slug={property.slug} stayToken={stayToken} locale={locale} preview={preview} placement="up" />
             </div>
           </footer>
         </main>
@@ -281,6 +290,45 @@ export function GuideView({
         suggestions={t.suggestions}
       />
     </GuestProvider>
+  );
+}
+
+function StayCard({ stay, locale }: { stay: GuideStay; locale: GuestLocale }) {
+  const t = guestDictionary(locale);
+  const fmt = new Intl.DateTimeFormat(locale === "nb" ? "nb-NO" : locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+  const day = (iso: string) => fmt.format(new Date(`${iso}T12:00:00Z`));
+  return (
+    <section aria-label={t.stayTitle} className="mt-6 rounded-xl border border-border bg-surface p-5">
+      {stay.guestName && (
+        <p className="font-display-tight text-xl text-fg">
+          {t.stayWelcome} {stay.guestName}
+        </p>
+      )}
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <dt className="flex items-center gap-1.5 text-fg-muted">
+            <CalendarDays className="size-4 text-brand" aria-hidden="true" /> {t.stayArrival}
+          </dt>
+          <dd className="mt-1 font-medium text-fg">{day(stay.checkIn)}</dd>
+        </div>
+        <div>
+          <dt className="flex items-center gap-1.5 text-fg-muted">
+            <CalendarDays className="size-4 text-brand" aria-hidden="true" /> {t.stayDeparture}
+          </dt>
+          <dd className="mt-1 font-medium text-fg">{day(stay.checkOut)}</dd>
+        </div>
+      </dl>
+      {stay.upcoming && (
+        <p className="mt-4 flex items-start gap-2 rounded-md bg-surface-sunken px-3 py-2.5 text-sm text-fg-muted">
+          <KeyRound className="mt-0.5 size-4 shrink-0 text-fg-subtle" aria-hidden="true" /> {t.stayAccessSoon}
+        </p>
+      )}
+    </section>
   );
 }
 

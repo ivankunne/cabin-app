@@ -36,7 +36,7 @@ export function Assistant({
   hostPhone: string | null;
   suggestions: string[];
 }) {
-  const { slug, locale, preview, getSessionId, track } = useGuest();
+  const { slug, stayToken, locale, preview, getSessionId, track } = useGuest();
   const t = guestDictionary(locale);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -63,7 +63,7 @@ export function Assistant({
       const res = await fetch(`/api/guest/${slug}/ask`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, sessionId: getSessionId(), question: text, locale, preview }),
+        body: JSON.stringify({ id, sessionId: getSessionId(), question: text, locale, preview, stayToken }),
       });
       if (!res.ok) {
         updateTurn(id, { error: res.status === 429 ? "rate" : "down" });

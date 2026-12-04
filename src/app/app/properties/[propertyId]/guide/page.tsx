@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { type BoardItem, KnowledgeBoard } from "@/components/knowledge/knowledge-board";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireMembership } from "@/lib/auth/dal";
-import { getKnowledgeItems, getProperty } from "@/lib/data/properties";
+import { getKnowledgeItems, getProperty, listProperties } from "@/lib/data/properties";
+import { isPropertyType, missingStarterTopics } from "@/lib/domain/property-types";
 import { createClient } from "@/lib/supabase/server";
 import { translationEnabled } from "@/lib/translation/deepl";
 import { getItemTranslations, missingAnyTranslation } from "@/lib/translation/service";
@@ -29,11 +30,17 @@ export default function GuidePage({ params }: PageProps<"/app/properties/[proper
 
 async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/guide">, "params">) {
   const { propertyId } = await params;
-  const [{ organizationId }, property, items] = await Promise.all([
+  const [{ organizationId }, property, items, properties] = await Promise.all([
     requireMembership(),
     getProperty(propertyId),
     getKnowledgeItems(propertyId),
+    listProperties(),
   ]);
+  const propertyType = isPropertyType(property.property_type) ? property.property_type : null;
+  const starterTopics = missingStarterTopics(
+    propertyType,
+    items.filter((i) => i.status !== "suggested").map((i) => i.title),
+  );
   const translations = await getItemTranslations(await createClient(), items);
   const canTranslate = translationEnabled() && property.content_language === "nb";
   const boardItems: BoardItem[] = items
@@ -46,6 +53,7 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
       visibility: i.visibility,
       status: i.status,
       is_featured: i.is_featured,
+      stay_only: i.stay_only,
       details: (i.details ?? {}) as BoardItem["details"],
       source: i.source,
       source_excerpt: i.source_excerpt,
@@ -73,6 +81,9 @@ async function Board({ params }: Pick<PageProps<"/app/properties/[propertyId]/gu
       translationEnabled={canTranslate}
       untranslatedCount={untranslated}
       organizationId={organizationId}
+      starterTopics={starterTopics}
+      hasPropertyType={propertyType !== null}
+      otherProperties={properties.filter((p) => p.id !== propertyId).map((p) => ({ id: p.id, name: p.name }))}
     />
   );
 }

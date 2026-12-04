@@ -21,6 +21,19 @@ export async function proxy(request: NextRequest) {
   }
   if (pathname.startsWith("/stay/")) return NextResponse.next();
 
+  // Stay link for one booking: /s/{token} → /s/{token}/{locale}.
+  const stayLink = pathname.match(/^\/s\/([a-f0-9]{32})\/?$/);
+  if (stayLink) {
+    const locale = resolveGuestLocale(
+      request.cookies.get(GUEST_LOCALE_COOKIE)?.value,
+      request.headers.get("accept-language"),
+    );
+    const url = request.nextUrl.clone();
+    url.pathname = `/s/${stayLink[1]}/${locale}`;
+    return NextResponse.rewrite(url);
+  }
+  if (pathname.startsWith("/s/")) return NextResponse.next();
+
   const { response, userId } = await updateSession(request);
 
   // Optimistic redirects. Real authorisation happens in the DAL and RLS.
@@ -43,5 +56,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/preview/:path*", "/login", "/signup", "/auth/:path*", "/stay/:path*"],
+  matcher: ["/app/:path*", "/preview/:path*", "/login", "/signup", "/auth/:path*", "/stay/:path*", "/s/:path*"],
 };

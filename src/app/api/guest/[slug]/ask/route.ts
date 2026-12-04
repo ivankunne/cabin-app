@@ -1,7 +1,7 @@
 import { answerFromGuide } from "@/lib/assistant/engine";
 import { answerWithLlm, llmEnabled } from "@/lib/assistant/llm";
 import { askRequestSchema, type AskResponse } from "@/lib/assistant/schema";
-import { getPublishedGuide } from "@/lib/data/guide";
+import { getPublishedGuide, getStayGuide } from "@/lib/data/guide";
 import { parseGuide, type GuestGuide } from "@/lib/domain/guide";
 import { clientHash, jsonError, minutesAgo } from "@/lib/guest/server";
 import { notify } from "@/lib/notifications/notify";
@@ -20,13 +20,17 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
   const { slug } = await params;
   const parsed = askRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "invalid_request");
-  const { id, sessionId, question, locale, preview } = parsed.data;
+  const { id, sessionId, question, locale, preview, stayToken } = parsed.data;
 
   let guide: GuestGuide | null;
   if (preview) {
     const supabase = await createClient();
     const { data } = await supabase.rpc("get_guest_guide", { p_slug: slug, p_preview: true, p_locale: locale });
     guide = parseGuide(data);
+  } else if (stayToken) {
+    // A booking's stay link may include stay-only entries (e.g. the door code).
+    guide = await getStayGuide(stayToken, locale);
+    if (guide && guide.property.slug !== slug) guide = null;
   } else {
     guide = await getPublishedGuide(slug, locale);
   }

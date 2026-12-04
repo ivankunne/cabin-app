@@ -24,6 +24,18 @@ export async function getPublishedGuide(slug: string, locale: GuestLocale = "nb"
   return guide;
 }
 
+/**
+ * Guide for one booking (stay link). Never cached: what it includes depends
+ * on today's date relative to the stay.
+ */
+export async function getStayGuide(token: string, locale: GuestLocale = "nb"): Promise<GuestGuide | null> {
+  if (!/^[a-f0-9]{32}$/.test(token)) return null;
+  const supabase = createPublicClient();
+  const { data, error } = await supabase.rpc("get_stay_guide", { p_token: token, p_locale: locale });
+  if (error) throw error;
+  return parseGuide(data);
+}
+
 /** Uncached preview for the host, including unpublished drafts of the guide. */
 export async function getGuidePreview(propertyId: string, locale: GuestLocale = "nb"): Promise<GuestGuide | null> {
   const property = await getProperty(propertyId);

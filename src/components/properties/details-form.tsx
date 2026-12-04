@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { updatePropertyDetails } from "@/lib/actions/properties";
 import { AMENITIES, AMENITY_KEYS, type Amenity } from "@/lib/domain/amenities";
+import { PROPERTY_TYPE_LABELS, PROPERTY_TYPES, type PropertyType } from "@/lib/domain/property-types";
 import { cn } from "@/lib/utils";
 
 export type DetailsValues = {
@@ -30,6 +31,7 @@ export type DetailsValues = {
   hostPhone: string;
   hostEmail: string;
   contentLanguage: "nb" | "en";
+  propertyType: PropertyType | "";
 };
 
 export function DetailsForm({ propertyId, initial }: { propertyId: string; initial: DetailsValues }) {
@@ -51,7 +53,7 @@ export function DetailsForm({ propertyId, initial }: { propertyId: string; initi
   const set = <K extends keyof DetailsValues>(key: K, value: DetailsValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: value }));
 
-  const text = (key: Exclude<keyof DetailsValues, "amenities" | "contentLanguage">) => ({
+  const text = (key: Exclude<keyof DetailsValues, "amenities" | "contentLanguage" | "propertyType">) => ({
     id: `${uid}-${key}`,
     value: values[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(key, e.target.value),
@@ -89,6 +91,25 @@ export function DetailsForm({ propertyId, initial }: { propertyId: string; initi
       <Section title="Om stedet" description="Det første gjestene ser når de åpner guiden.">
         <Field id={`${uid}-name`} label="Navn" error={errors.name}>
           <Input {...text("name")} maxLength={120} required />
+        </Field>
+        <Field
+          id={`${uid}-propertyType`}
+          label="Type sted"
+          optional
+          hint="Brukes til å foreslå hva guiden bør inneholde."
+        >
+          <Select value={values.propertyType} onValueChange={(v) => set("propertyType", v as PropertyType)}>
+            <SelectTrigger id={`${uid}-propertyType`} className="w-full" aria-describedby={`${uid}-propertyType-hint`}>
+              <SelectValue placeholder="Velg type" />
+            </SelectTrigger>
+            <SelectContent>
+              {PROPERTY_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {PROPERTY_TYPE_LABELS[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id={`${uid}-area`} label="Område" optional error={errors.area}>

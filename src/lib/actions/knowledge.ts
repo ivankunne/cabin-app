@@ -74,6 +74,7 @@ export async function saveKnowledgeItem(
     visibility: v.visibility,
     status: v.status,
     is_featured: v.isFeatured,
+    stay_only: v.stayOnly,
     details: v.details as Json,
     updated_by: user.id,
     published_at: v.status === "published" ? new Date().toISOString() : null,
@@ -312,4 +313,104 @@ export async function removeQuestionAlias(itemId: string, alias: string): Promis
   await invalidateForProperty(item.property_id);
   refresh();
   return { ok: true };
+}
+
+const copySchema = z.object({
+  itemIds: z.array(uuid).min(1).max(200),
+  targetPropertyId: uuid,
+});
+
+/**
+ * Copies entries (with their photos and translations) to another property in
+ * the same organisation — handy for hosts with several similar places.
+ * Translations are copied as they are, so nothing is sent to DeepL again.
+ */
+export async function copyKnowledgeItems(input: unknown): Promise<ActionResult<{ copied: number }>> {
+  const { user, organizationId } = await requireMembership();
+  const parsed = copySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: GENERIC_ERROR };
+  const { itemIds, targetPropertyId } = parsed.data;
+  const supabase = await createClient();
+
+  const [{ data: target }, { data: items, error }] = await Promise.all([
+    supabase.from("properties").select("id, organization_id").eq("id", targetPropertyId).maybeSingle(),
+    supabase
+      .from("knowledge_items")
+      .select("*")
+      .in("id", itemIds)
+      .neq("status", "suggested")
+      .order("position", { ascending: true }),
+  ]);
+  if (error || !target || target.organization_id !== organizationId || !items?.length) {
+    return { ok: false, message: "Fant ikke stedet eller punktene." };
+  }
+  if (items.some((i) => i.property_id === targetPropertyId)) {
+    return { ok: false, message: "Velg et annet sted enn det du kopierer fra." };
+  }
+
+  const { data: positions } = await supabase
+    .from("knowledge_items")
+    .select("category, position")
+    .eq("property_id", targetPropertyId);
+  const nextPosition = new Map<string, number>();
+  for (const p of positions ?? []) nextPosition.set(p.category, Math.max(nextPosition.get(p.category) ?? -1, p.position));
+
+  let copied = 0;
+  for (const item of items) {
+    let imagePath: string | null = null;
+    if (item.image_path) {
+      const path = `${organizationId}/${targetPropertyId}/items/${crypto.randomUUID()}.jpg`;
+      const { error: copyError } = await supabase.storage.from(PHOTO_BUCKET).copy(item.image_path, path);
+      if (copyError) console.error("copy item photo failed", copyError);
+      else imagePath = path;
+    }
+    const position = (nextPosition.get(item.category) ?? -1) + 1;
+    nextPosition.set(item.category, position);
+    const { data: created, error: insertError } = await supabase
+      .from("knowledge_items")
+      .insert({
+        property_id: targetPropertyId,
+        category: item.category,
+        title: item.title,
+        body: item.body,
+        details: item.details,
+        status: item.status,
+        visibility: item.visibility,
+        source: "host",
+        is_featured: item.is_featured,
+        stay_only: item.stay_only,
+        question_aliases: item.question_aliases,
+        image_path: imagePath,
+        image_alt: imagePath ? item.image_alt : null,
+        image_width: imagePath ? item.image_width : null,
+        image_height: imagePath ? item.image_height : null,
+        position,
+        created_by: user.id,
+        updated_by: user.id,
+        published_at: item.status === "published" ? new Date().toISOString() : null,
+      })
+      .select("id")
+      .single();
+    if (insertError || !created) {
+      console.error("copyKnowledgeItems insert failed", insertError);
+      continue;
+    }
+    copied++;
+
+    const { data: translations } = await supabase
+      .from("knowledge_translations")
+      .select("locale, title, body, source_hash, origin")
+      .eq("item_id", item.id);
+    if (translations?.length) {
+      const { error: trError } = await supabase
+        .from("knowledge_translations")
+        .insert(translations.map((t) => ({ ...t, item_id: created.id })));
+      if (trError) console.error("copy translations failed", trError);
+    }
+  }
+
+  if (copied === 0) return { ok: false, message: GENERIC_ERROR };
+  await invalidateForProperty(targetPropertyId);
+  refresh();
+  return { ok: true, data: { copied } };
 }

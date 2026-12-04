@@ -23,6 +23,8 @@ export const knowledgeItemSchema = z
     visibility: z.enum(["guest", "private"]).default("guest"),
     status: z.enum(["draft", "published"]).default("published"),
     isFeatured: z.boolean().default(false),
+    /** Only on booking links (e.g. the door code). */
+    stayOnly: z.boolean().default(false),
     details: z.record(z.string(), z.unknown()).default({}),
     /** undefined = leave the photo as is; null = remove it. */
     image: z
@@ -55,6 +57,7 @@ export const knowledgeItemSchema = z
       details,
       // Private items are never "featured" on the guest page.
       isFeatured: visibility === "guest" ? item.isFeatured : false,
+      stayOnly: visibility === "guest" ? item.stayOnly : false,
     } as const;
   });
 

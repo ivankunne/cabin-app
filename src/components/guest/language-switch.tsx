@@ -10,11 +10,13 @@ import { cn } from "@/lib/utils";
  */
 export function LanguageSwitch({
   slug,
+  stayToken,
   locale,
   preview,
   placement = "down",
 }: {
   slug: string;
+  stayToken?: string;
   locale: GuestLocale;
   preview?: boolean;
   placement?: "down" | "up";
@@ -39,10 +41,10 @@ export function LanguageSwitch({
           <li key={option}>
             <a
               lang={option}
-              href={preview ? `?lang=${option}` : `/stay/${slug}/${option}`}
+              href={preview ? `?lang=${option}` : stayToken ? `/s/${stayToken}/${option}` : `/stay/${slug}/${option}`}
               aria-current={option === locale ? "true" : undefined}
               onClick={() => {
-                document.cookie = `${GUEST_LOCALE_COOKIE}=${option}; path=/stay; max-age=31536000; samesite=lax`;
+                document.cookie = `${GUEST_LOCALE_COOKIE}=${option}; path=/; max-age=31536000; samesite=lax`;
               }}
               className={cn(
                 "flex min-h-10 items-center justify-between gap-3 rounded-sm px-3 text-sm text-fg hover:bg-surface-sunken",

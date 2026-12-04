@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AMENITY_KEYS } from "@/lib/domain/amenities";
+import { PROPERTY_TYPES } from "@/lib/domain/property-types";
 import { optionalInt, optionalText, optionalTime, requiredText } from "./common";
 
 export const createPropertySchema = z.object({
@@ -30,6 +31,10 @@ export const propertyDetailsSchema = z.object({
     "Ugyldig e-postadresse",
   ),
   contentLanguage: z.enum(["nb", "en"]).default("nb"),
+  propertyType: z
+    .union([z.enum(PROPERTY_TYPES), z.literal("")])
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
 
 export type PropertyDetailsInput = z.input<typeof propertyDetailsSchema>;

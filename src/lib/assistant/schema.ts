@@ -7,6 +7,7 @@ export const askRequestSchema = z.object({
   question: z.string().trim().min(2).max(500),
   locale: z.enum(GUEST_LOCALES),
   preview: z.boolean().default(false),
+  stayToken: z.string().regex(/^[a-f0-9]{32}$/).optional(),
 });
 
 export type AskResponse = {

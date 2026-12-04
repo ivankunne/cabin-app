@@ -46,6 +46,8 @@ export const guestGuideSchema = z.object({
       body: z.string(),
       details: z.record(z.string(), z.unknown()),
       featured: z.boolean(),
+      /** Only shown through a booking's own stay link (e.g. the door code). */
+      stayOnly: z.boolean().optional(),
       aliases: z.array(z.string()).optional().default([]),
       image: z
         .object({
@@ -59,10 +61,21 @@ export const guestGuideSchema = z.object({
       translation: z.object({ title: z.string(), body: z.string() }).nullable().optional(),
     }),
   ),
+  /** Present only on a stay link (one booking). */
+  stay: z
+    .object({
+      guestName: z.string().nullable(),
+      checkIn: z.string(),
+      checkOut: z.string(),
+      active: z.boolean(),
+      upcoming: z.boolean(),
+    })
+    .optional(),
 });
 
 export type GuestGuide = z.infer<typeof guestGuideSchema>;
 export type GuideItem = GuestGuide["items"][number];
+export type GuideStay = NonNullable<GuestGuide["stay"]>;
 
 export function parseGuide(data: unknown): GuestGuide | null {
   if (data === null || data === undefined) return null;

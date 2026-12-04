@@ -1,6 +1,22 @@
 "use client";
 
-import { ArrowDown, ArrowUp, EyeOff, Languages, Loader2, MoreHorizontal, Pencil, Plus, Search, Sparkles, Star, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  EyeOff,
+  KeyRound,
+  Languages,
+  Lightbulb,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Star,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -25,7 +41,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { deleteKnowledgeItem, reorderKnowledge, translateMissing } from "@/lib/actions/knowledge";
 import { CATEGORY_META, HOST_CATEGORY_ORDER, type KnowledgeCategory } from "@/lib/domain/categories";
+import type { StarterTopic } from "@/lib/domain/property-types";
 import { cn } from "@/lib/utils";
+import { CopyDialog, type CopyRequest } from "./copy-dialog";
 import { type EditableItem, ItemEditor } from "./item-editor";
 
 export type BoardItem = EditableItem & { id: string; position: number };
@@ -37,6 +55,9 @@ export function KnowledgeBoard({
   translationEnabled,
   untranslatedCount,
   organizationId,
+  starterTopics = [],
+  hasPropertyType = true,
+  otherProperties = [],
 }: {
   propertyId: string;
   items: BoardItem[];
@@ -44,9 +65,17 @@ export function KnowledgeBoard({
   translationEnabled: boolean;
   untranslatedCount: number;
   organizationId: string;
+  /** Common topics for this kind of place that the guide doesn't cover yet. */
+  starterTopics?: StarterTopic[];
+  hasPropertyType?: boolean;
+  /** Other places in the organisation, for "copy to…". */
+  otherProperties?: { id: string; name: string }[];
 }) {
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<{ item: BoardItem | null; category: KnowledgeCategory } | null>(null);
+  const [editing, setEditing] = useState<{ item: EditableItem | null; category: KnowledgeCategory } | null>(null);
+  const [copying, setCopying] = useState<CopyRequest | null>(null);
+  const [showAllTopics, setShowAllTopics] = useState(false);
+  const canCopy = otherProperties.length > 0;
   const [deleting, setDeleting] = useState<BoardItem | null>(null);
   const [pending, startTransition] = useTransition();
   const [translating, startTranslating] = useTransition();
@@ -168,6 +197,64 @@ export function KnowledgeBoard({
           </div>
         )}
 
+        {!normalizedQuery && starterTopics.length > 0 && (
+          <section aria-labelledby="starter-heading" className="rounded-lg border border-border bg-surface p-4">
+            <h2 id="starter-heading" className="flex items-center gap-2 text-sm font-medium text-fg">
+              <Lightbulb className="size-4 text-accent" aria-hidden="true" /> Dette spør gjester ofte om
+            </h2>
+            <p className="mt-0.5 text-sm text-fg-subtle">
+              Trykk for å skrive et punkt om det.
+              {!hasPropertyType && (
+                <>
+                  {" "}
+                  <Link href={`/app/properties/${propertyId}/details`} className="text-brand underline underline-offset-4">
+                    Velg type sted
+                  </Link>{" "}
+                  for forslag som passer akkurat ditt.
+                </>
+              )}
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {(showAllTopics ? starterTopics : starterTopics.slice(0, 8)).map((topic) => (
+                <li key={topic.title}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditing({
+                        category: topic.category,
+                        item: {
+                          category: topic.category,
+                          title: topic.title,
+                          body: "",
+                          hint: topic.hint,
+                          visibility: "guest",
+                          status: "published",
+                          is_featured: false,
+                          details: null,
+                        },
+                      })
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-border-strong px-3 text-sm text-fg transition-fast transition-colors hover:border-brand hover:text-brand"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" /> {topic.title}
+                  </button>
+                </li>
+              ))}
+              {!showAllTopics && starterTopics.length > 8 && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTopics(true)}
+                    className="inline-flex h-8 items-center px-2 text-sm text-fg-muted underline underline-offset-4 hover:text-fg"
+                  >
+                    {starterTopics.length - 8} til
+                  </button>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+
         {normalizedQuery && visible.length === 0 && (
           <p className="rounded-md bg-surface-sunken px-4 py-6 text-center text-sm text-fg-muted">
             Ingen treff på «{query}». Finnes det ikke ennå?{" "}
@@ -199,14 +286,26 @@ export function KnowledgeBoard({
                   </h2>
                   <p className="mt-0.5 text-sm text-fg-subtle">{meta.hint}</p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEditing({ item: null, category })}
-                  aria-label={`Legg til i ${meta.label}`}
-                >
-                  <Plus aria-hidden="true" /> Legg til
-                </Button>
+                <div className="flex shrink-0 gap-1">
+                  {canCopy && list.length > 0 && !normalizedQuery && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setCopying({ itemIds: list.map((i) => i.id), label: `Hele «${meta.label}» (${list.length})` })}
+                      aria-label={`Kopier ${meta.label} til et annet sted`}
+                    >
+                      <Copy aria-hidden="true" /> Kopier
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditing({ item: null, category })}
+                    aria-label={`Legg til i ${meta.label}`}
+                  >
+                    <Plus aria-hidden="true" /> Legg til
+                  </Button>
+                </div>
               </div>
 
               {list.length === 0 ? (
@@ -250,6 +349,11 @@ export function KnowledgeBoard({
                           <DropdownMenuItem disabled={index === list.length - 1} onSelect={() => move(item, 1)}>
                             <ArrowDown aria-hidden="true" /> Flytt ned
                           </DropdownMenuItem>
+                          {canCopy && (
+                            <DropdownMenuItem onSelect={() => setCopying({ itemIds: [item.id], label: `«${item.title}»` })}>
+                              <Copy aria-hidden="true" /> Kopier til et annet sted
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(item)}>
                             <Trash2 aria-hidden="true" /> Slett
@@ -274,6 +378,8 @@ export function KnowledgeBoard({
         translationEnabled={translationEnabled}
         organizationId={organizationId}
       />
+
+      {canCopy && <CopyDialog request={copying} onClose={() => setCopying(null)} properties={otherProperties} />}
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
@@ -303,6 +409,11 @@ function ItemBadges({ item }: { item: BoardItem }) {
       {item.visibility === "private" && item.category !== "operations" && (
         <span className={cn(badge, "bg-surface-sunken text-fg-muted")}>
           <EyeOff className="size-3" aria-hidden="true" /> Privat
+        </span>
+      )}
+      {item.stay_only && (
+        <span className={cn(badge, "bg-accent-soft text-accent")}>
+          <KeyRound className="size-3" aria-hidden="true" /> Kun booking
         </span>
       )}
       {item.is_featured && (

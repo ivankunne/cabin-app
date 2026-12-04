@@ -29,7 +29,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isGuidePage(url) {
-  return url.origin === self.location.origin && url.pathname.startsWith("/stay/");
+  return url.origin === self.location.origin && (url.pathname.startsWith("/stay/") || url.pathname.startsWith("/s/"));
 }
 function isStatic(url) {
   return url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");

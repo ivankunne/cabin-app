@@ -5,6 +5,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { CopyButton } from "@/components/common/copy-button";
 import { FormAlert } from "@/components/form/form-alert";
 import { PrintButton } from "@/components/properties/print-button";
+import { MessageTemplates } from "@/components/stays/message-templates";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getProperty } from "@/lib/data/properties";
@@ -27,7 +28,6 @@ async function Share({ params }: Pick<PageProps<"/app/properties/[propertyId]/sh
   const url = `${siteUrl()}/stay/${property.slug}`;
   const svg = await qrSvg(url, { forPage: true });
   const published = property.status === "published";
-  const message = `Velkommen til ${property.name}! Her finner du alt du trenger under oppholdet – innsjekk, Wi-Fi, husregler og tips i nærområdet: ${url}`;
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-14">
@@ -59,14 +59,23 @@ async function Share({ params }: Pick<PageProps<"/app/properties/[propertyId]/sh
         </section>
 
         <section className="grid gap-3">
-          <h2 className="font-medium text-fg">Melding til gjestene</h2>
+          <h2 className="font-medium text-fg">Meldinger til gjestene</h2>
           <p className="text-sm text-fg-muted">
-            Lim inn i velkomstmeldingen på Airbnb, Booking.com eller SMS før ankomst.
+            Ferdige meldinger for Airbnb, Booking.com eller SMS. Vil du ha gjestens navn og datoer med, lag en{" "}
+            <a href={`/app/properties/${property.id}/stays`} className="text-brand underline underline-offset-4">
+              lenke for bookingen
+            </a>
+            .
           </p>
-          <blockquote className="rounded-md border border-border bg-surface p-4 text-sm text-fg">{message}</blockquote>
-          <div>
-            <CopyButton value={message} label="Kopier melding" />
-          </div>
+          <MessageTemplates
+            input={{
+              propertyName: property.name,
+              link: url,
+              hostName: property.host_name,
+              checkInTime: property.check_in_time,
+              checkOutTime: property.check_out_time,
+            }}
+          />
         </section>
 
         <section className="grid gap-3">
