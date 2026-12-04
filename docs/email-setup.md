@@ -18,7 +18,7 @@ Supabase dashboard → **Authentication → Emails → SMTP Settings** → *Enab
 
 | Field | Value |
 |---|---|
-| Sender email | `hostwell@frameflow.no` (any address on the verified domain) |
+| Sender email | `ivan@frameflow.no` (any address on the verified domain) |
 | Sender name | `Hostwell` |
 | Host | `smtp.resend.com` |
 | Port | `465` |
@@ -51,7 +51,7 @@ The logo is loaded from `{{ .SiteURL }}/email/hostwell-logo.png`, so it follows 
 Project → Settings → Environment Variables (Production):
 
 - `RESEND_API_KEY` = the Resend API key
-- `EMAIL_FROM` = `Hostwell <hostwell@frameflow.no>`
+- `EMAIL_FROM` = `Hostwell <ivan@frameflow.no>`
 
 Redeploy afterwards. Until these are set, host feedback is still saved in the
 `host_feedback` table — it just isn't emailed.
