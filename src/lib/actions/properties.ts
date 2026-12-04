@@ -9,6 +9,7 @@ import { guideTags } from "@/lib/domain/guide";
 import { guideSlug } from "@/lib/domain/slug";
 import { PHOTO_BUCKET } from "@/lib/storage";
 import type { TablesUpdate } from "@/lib/supabase/database.types";
+import { geocodeNorway } from "@/lib/conditions/geocode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { translationEnabled } from "@/lib/translation/deepl";
 import { translateGuide } from "@/lib/translation/guide";
@@ -76,9 +77,22 @@ export async function updatePropertyDetails(
   const v = parsed.data;
 
   const supabase = await createClient();
+  // Find the place on the map (for weather and daylight) when the address changes.
+  const { data: before } = await supabase
+    .from("properties")
+    .select("address, area, latitude")
+    .eq("id", propertyId)
+    .maybeSingle();
+  const moved = !before || before.address !== v.address || before.area !== v.area || before.latitude === null;
+  const point = moved ? await geocodeNorway(v.address, v.area) : undefined;
+
   const { data, error } = await supabase
     .from("properties")
     .update({
+      ...(point !== undefined && { latitude: point?.latitude ?? null, longitude: point?.longitude ?? null }),
+      review_url_google: v.reviewUrlGoogle,
+      review_url_airbnb: v.reviewUrlAirbnb,
+      review_url_booking: v.reviewUrlBooking,
       name: v.name,
       area: v.area,
       address: v.address,

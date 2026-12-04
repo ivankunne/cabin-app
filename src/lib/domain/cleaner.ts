@@ -4,7 +4,14 @@ import { z } from "zod";
 export const cleanerViewSchema = z.object({
   property: z.object({ id: z.string(), name: z.string(), area: z.string().nullable(), address: z.string().nullable() }),
   notes: z.array(z.object({ id: z.string(), title: z.string(), body: z.string() })),
-  changeovers: z.array(z.object({ checkOut: z.string(), nextCheckIn: z.string().nullable() })),
+  changeovers: z.array(
+    z.object({
+      checkOut: z.string(),
+      nextCheckIn: z.string().nullable(),
+      nextArrivalTime: z.string().nullable().optional(),
+      nextGuests: z.number().nullable().optional(),
+    }),
+  ),
 });
 export type CleanerView = z.infer<typeof cleanerViewSchema>;
 

@@ -18,16 +18,39 @@ export type NotificationType =
   | "cleaner_restock"
   | "cleaner_note"
   | "calendar_new_stays"
-  | "calendar_sync_failed";
+  | "calendar_sync_failed"
+  | "guest_arrival"
+  | "extra_request";
 
 export type Database = {
   __InternalSupabase: { PostgrestVersion: "13" };
   public: {
     Tables: {
       profiles: {
-        Row: { id: string; full_name: string | null; email_alerts: boolean; created_at: string; updated_at: string };
-        Insert: { id: string; full_name?: string | null; email_alerts?: boolean; created_at?: string; updated_at?: string };
-        Update: { id?: string; full_name?: string | null; email_alerts?: boolean; created_at?: string; updated_at?: string };
+        Row: {
+          id: string;
+          full_name: string | null;
+          email_alerts: boolean;
+          active_organization_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name?: string | null;
+          email_alerts?: boolean;
+          active_organization_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string | null;
+          email_alerts?: boolean;
+          active_organization_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
         Relationships: [];
       };
       organizations: {
@@ -88,6 +111,11 @@ export type Database = {
           property_type: string | null;
           cleaner_token: string | null;
           cleaner_enabled: boolean;
+          latitude: number | null;
+          longitude: number | null;
+          review_url_google: string | null;
+          review_url_airbnb: string | null;
+          review_url_booking: string | null;
           status: Database["public"]["Enums"]["property_status"];
           published_at: string | null;
           created_by: string | null;
@@ -117,6 +145,11 @@ export type Database = {
           property_type?: string | null;
           cleaner_token?: string | null;
           cleaner_enabled?: boolean;
+          latitude?: number | null;
+          longitude?: number | null;
+          review_url_google?: string | null;
+          review_url_airbnb?: string | null;
+          review_url_booking?: string | null;
           status?: Database["public"]["Enums"]["property_status"];
           published_at?: string | null;
           created_by?: string | null;
@@ -366,6 +399,10 @@ export type Database = {
           summary: string | null;
           notes: string | null;
           ignored_at: string | null;
+          arrival_eta: string | null;
+          guest_count: number | null;
+          arrival_submitted_at: string | null;
+          messages_sent: Json;
           created_at: string;
           updated_at: string;
         };
@@ -383,6 +420,10 @@ export type Database = {
           summary?: string | null;
           notes?: string | null;
           ignored_at?: string | null;
+          arrival_eta?: string | null;
+          guest_count?: number | null;
+          arrival_submitted_at?: string | null;
+          messages_sent?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -443,6 +484,121 @@ export type Database = {
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["notifications"]["Insert"]>;
+        Relationships: [];
+      };
+      extras: {
+        Row: {
+          id: string;
+          property_id: string;
+          organization_id: string;
+          title: string;
+          description: string;
+          price_text: string | null;
+          active: boolean;
+          position: number;
+          translations: Json;
+          source_hash: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          property_id: string;
+          /** Set by trigger from the property. */
+          organization_id?: string;
+          title: string;
+          description?: string;
+          price_text?: string | null;
+          active?: boolean;
+          position?: number;
+          translations?: Json;
+          source_hash?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["extras"]["Insert"]>;
+        Relationships: [];
+      };
+      extra_requests: {
+        Row: {
+          id: string;
+          property_id: string;
+          organization_id: string;
+          extra_id: string | null;
+          extra_title: string;
+          stay_id: string | null;
+          guest_name: string | null;
+          contact: string | null;
+          message: string | null;
+          status: "pending" | "approved" | "declined";
+          client_hash: string | null;
+          created_at: string;
+          decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          property_id: string;
+          organization_id?: string;
+          extra_id?: string | null;
+          extra_title: string;
+          stay_id?: string | null;
+          guest_name?: string | null;
+          contact?: string | null;
+          message?: string | null;
+          status?: "pending" | "approved" | "declined";
+          client_hash?: string | null;
+          created_at?: string;
+          decided_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["extra_requests"]["Insert"]>;
+        Relationships: [];
+      };
+      organization_invites: {
+        Row: {
+          id: string;
+          organization_id: string;
+          email: string;
+          role: Database["public"]["Enums"]["member_role"];
+          token: string;
+          invited_by: string | null;
+          created_at: string;
+          expires_at: string;
+          accepted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          email: string;
+          role?: Database["public"]["Enums"]["member_role"];
+          token?: string;
+          invited_by?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["organization_invites"]["Insert"]>;
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["push_subscriptions"]["Insert"]>;
         Relationships: [];
       };
       host_feedback: {

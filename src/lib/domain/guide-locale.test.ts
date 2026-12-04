@@ -10,6 +10,7 @@ const guide = (opts: { tagline?: boolean; translated: boolean[] }): GuestGuide =
       translation: opts.tagline && opts.translated.every(Boolean) ? { tagline: "Log cabin", welcomeMessage: null } : null,
     },
     photos: [],
+    extras: [],
     items: opts.translated.map((t, i) => ({
       id: String(i),
       category: "home",

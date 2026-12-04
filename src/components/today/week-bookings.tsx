@@ -11,6 +11,7 @@ type Row = {
   place: string;
   placeId: string;
   link: string;
+  eta?: string | null;
 };
 
 function dayLabel(iso: string, today: string): string {
@@ -51,6 +52,7 @@ export function WeekBookings({ rows, today }: { rows: Row[]; today: string }) {
                     <p className="truncate text-sm font-medium text-fg">
                       {r.kind === "in" ? "Ankomst" : "Avreise"}: {r.guest ?? "gjest uten navn"}
                     </p>
+                    {r.kind === "in" && r.eta && <p className="text-xs font-medium text-fg">Kommer ca. kl. {r.eta}</p>}
                     <p className="text-xs text-fg-subtle">{r.place}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">

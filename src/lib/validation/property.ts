@@ -8,6 +8,11 @@ export const createPropertySchema = z.object({
   area: optionalText(120),
 });
 
+const httpsUrl = optionalText(500).refine(
+  (v) => v === null || /^https:\/\/\S+$/i.test(v),
+  "Lenken må starte med https://",
+);
+
 export const propertyDetailsSchema = z.object({
   name: requiredText(120, "Gi stedet et navn"),
   area: optionalText(120),
@@ -31,6 +36,9 @@ export const propertyDetailsSchema = z.object({
     "Ugyldig e-postadresse",
   ),
   contentLanguage: z.enum(["nb", "en"]).default("nb"),
+  reviewUrlGoogle: httpsUrl,
+  reviewUrlAirbnb: httpsUrl,
+  reviewUrlBooking: httpsUrl,
   propertyType: z
     .union([z.enum(PROPERTY_TYPES), z.literal("")])
     .optional()

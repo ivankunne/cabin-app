@@ -17,4 +17,6 @@ export const NOTIFICATION_META: Record<
   cleaner_note: { label: "Beskjed fra vaskehjelp", urgent: false, tone: "info" },
   calendar_new_stays: { label: "Nye bookinger", urgent: false, tone: "info" },
   calendar_sync_failed: { label: "Kalendersynk feilet", urgent: false, tone: "warning" },
+  guest_arrival: { label: "Ankomsttid fra gjest", urgent: false, tone: "info" },
+  extra_request: { label: "Bestilling fra gjest", urgent: false, tone: "success" },
 };

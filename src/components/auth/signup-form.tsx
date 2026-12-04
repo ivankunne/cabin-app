@@ -8,7 +8,7 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/ui/input";
 import { signUp } from "@/lib/actions/auth";
 
-export function SignupForm() {
+export function SignupForm({ next, email }: { next?: string; email?: string } = {}) {
   const [state, action] = useActionState(signUp, null);
 
   if (state?.ok && state.data.needsConfirmation) {
@@ -27,6 +27,7 @@ export function SignupForm() {
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   return (
     <form action={action} className="grid gap-5" noValidate>
+      <input type="hidden" name="next" value={next ?? ""} />
       {state && !state.ok && <FormAlert>{state.message}</FormAlert>}
       <Field id="fullName" label="Navn" error={errors?.fullName}>
         <Input
@@ -43,6 +44,7 @@ export function SignupForm() {
           id="email"
           name="email"
           type="email"
+          defaultValue={email}
           autoComplete="email"
           required
           aria-invalid={Boolean(errors?.email)}

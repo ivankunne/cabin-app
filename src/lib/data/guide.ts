@@ -14,7 +14,7 @@ import { getProperty } from "./properties";
 export async function getPublishedGuide(slug: string, locale: GuestLocale = "nb"): Promise<GuestGuide | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(`guide:${slug}`);
+  cacheTag(`guide:${slug}`, "guides");
 
   const supabase = createPublicClient();
   const { data, error } = await supabase.rpc("get_guest_guide", { p_slug: slug, p_locale: locale });
@@ -28,7 +28,7 @@ export async function getPublishedGuide(slug: string, locale: GuestLocale = "nb"
 export async function getAvailableLocales(slug: string): Promise<GuestLocale[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag(`guide:${slug}`);
+  cacheTag(`guide:${slug}`, "guides");
   const guides = await Promise.all(GUEST_LOCALES.map((locale) => getPublishedGuide(slug, locale)));
   return GUEST_LOCALES.filter((locale, i) => {
     const guide = guides[i];

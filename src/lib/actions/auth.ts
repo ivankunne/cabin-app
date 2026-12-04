@@ -76,7 +76,7 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName },
-      emailRedirectTo: `${await requestOrigin()}/auth/callback?next=/app`,
+      emailRedirectTo: `${await requestOrigin()}/auth/callback?next=${encodeURIComponent(safeNext(formData.get("next")))}`,
     },
   });
 
@@ -92,7 +92,7 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
   }
 
   // Email confirmation disabled → we already have a session.
-  if (data.session) redirect("/app");
+  if (data.session) redirect(safeNext(formData.get("next")));
 
   return { ok: true, data: { needsConfirmation: true, email: parsed.data.email } };
 }

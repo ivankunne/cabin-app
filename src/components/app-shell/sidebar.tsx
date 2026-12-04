@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +21,10 @@ export function SidebarContent() {
             <CalendarCheck className="size-4 text-fg-subtle" aria-hidden="true" />I dag
           </NavLink>
           <NotificationBell />
+          <NavLink href="/app/team">
+            <Users className="size-4 text-fg-subtle" aria-hidden="true" />
+            Team
+          </NavLink>
         </div>
         <div>
           <p className="eyebrow mb-2 px-2.5">Steder</p>

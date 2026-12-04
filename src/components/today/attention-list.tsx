@@ -7,7 +7,9 @@ import {
   MessageCircleQuestion,
   PackageOpen,
   Pencil,
+  ShoppingBag,
   Sparkles,
+  X,
   Wrench,
 } from "lucide-react";
 import Image from "next/image";
@@ -20,6 +22,7 @@ import {
 } from "@/components/knowledge/item-editor";
 import { Button } from "@/components/ui/button";
 import { setFeedbackResolved } from "@/lib/actions/feedback";
+import { decideExtraRequest } from "@/lib/actions/extras";
 import { linkQuestionToItem } from "@/lib/actions/knowledge";
 import { resolveReport } from "@/lib/actions/stays";
 import { timeAgo } from "@/lib/format";
@@ -62,9 +65,24 @@ export type AttentionItem =
       place: string;
       placeId: string;
       count: number;
+    }
+  | {
+      type: "extra_request";
+      id: string;
+      place: string;
+      placeId: string;
+      title: string;
+      guest: string;
+      message: string | null;
+      at: string;
     };
 
 const META = {
+  extra_request: {
+    icon: ShoppingBag,
+    tone: "bg-success-soft text-success",
+    title: "Bestilling fra gjest",
+  },
   guest_issue: {
     icon: Wrench,
     tone: "bg-accent-soft text-accent",
@@ -158,7 +176,9 @@ export function AttentionList({
                 <p className="text-sm font-medium text-fg">
                   {item.type === "suggestions"
                     ? `${item.count} forslag venter på godkjenning`
-                    : meta.title}
+                    : item.type === "extra_request"
+                      ? `${item.guest} vil ha: ${item.title}`
+                      : meta.title}
                 </p>
                 <p className="text-xs text-fg-subtle">
                   {item.place}
@@ -237,7 +257,38 @@ export function AttentionList({
                     <Pencil aria-hidden="true" /> Skriv svar
                   </Button>
                 )}
-                {item.type !== "unanswered" && item.type !== "suggestions" && (
+                {item.type === "extra_request" && (
+                  <>
+                    <Button
+                      size="sm"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const result = await decideExtraRequest(item.id, "approved");
+                          if (!result.ok) toast.error(result.message);
+                          else toast.success("Godtatt – gjesten ser svaret i guiden");
+                        })
+                      }
+                    >
+                      <Check aria-hidden="true" /> Godta
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending}
+                      aria-label={`Avslå: ${item.title}`}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const result = await decideExtraRequest(item.id, "declined");
+                          if (!result.ok) toast.error(result.message);
+                        })
+                      }
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  </>
+                )}
+                {item.type !== "unanswered" && item.type !== "suggestions" && item.type !== "extra_request" && (
                   <Button
                     variant="ghost"
                     size="sm"

@@ -1,4 +1,4 @@
-import { CalendarDays, Home, Lightbulb, NotebookText, Settings, Share2, Sparkles } from "lucide-react";
+import { CalendarDays, Home, Lightbulb, NotebookText, Settings, Share2, ShoppingBag, Sparkles } from "lucide-react";
 import type { PlaceCounts } from "@/lib/data/activity";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +7,7 @@ export const PLACE_SECTIONS = [
   { segment: "", label: "Oversikt", icon: Home },
   { segment: "/guide", label: "Guide", icon: NotebookText },
   { segment: "/stays", label: "Bookinger", icon: CalendarDays },
+  { segment: "/extras", label: "Tillegg", icon: ShoppingBag },
   { segment: "/cleaning", label: "Renhold", icon: Sparkles },
   { segment: "/share", label: "Del", icon: Share2 },
   { segment: "/insights", label: "Innsikt", icon: Lightbulb },
@@ -37,6 +38,10 @@ export function SectionBadge({ segment, badges }: { segment: PlaceSegment; badge
       text = String(badges.upcomingStays);
       label = `${badges.upcomingStays} bookinger denne uken`;
     }
+  } else if (segment === "/extras" && badges.pendingExtras > 0) {
+    text = String(badges.pendingExtras);
+    label = `${badges.pendingExtras} forespørsler fra gjester`;
+    attention = true;
   } else if (segment === "/cleaning" && badges.openCleaning > 0) {
     text = String(badges.openCleaning);
     label = `${badges.openCleaning} åpne meldinger fra renhold`;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,8 +9,22 @@ import { cn } from "@/lib/utils";
 import { useGuest } from "./guest-context";
 import { sendFeedback } from "./send-feedback";
 
-/** One tap to rate; a comment is optional and never required. */
-export function StayRating() {
+export type ReviewLinks = { google?: string; airbnb?: string; booking?: string };
+const PLATFORM_NAMES = { airbnb: "Airbnb", booking: "Booking.com", google: "Google" } as const;
+
+/**
+ * One tap to rate; a comment is optional. Happy guests (4–5) are invited to
+ * write a public review — the platform they booked through first. Lower
+ * ratings only reach the host.
+ */
+export function StayRating({
+  reviewLinks,
+  preferred,
+}: {
+  reviewLinks?: ReviewLinks;
+  /** The platform this guest booked through, if known. */
+  preferred?: "airbnb" | "booking" | null;
+}) {
   const { slug, locale, preview, getSessionId } = useGuest();
   const t = guestDictionary(locale);
   const [rating, setRating] = useState<number | null>(null);
@@ -32,10 +46,36 @@ export function StayRating() {
   };
 
   if (state === "sent") {
+    const order = (["airbnb", "booking", "google"] as const).filter((k) => reviewLinks?.[k]);
+    const links = preferred && reviewLinks?.[preferred] ? [preferred, ...order.filter((k) => k !== preferred)] : order;
+    const happy = (rating ?? 0) >= 4 && links.length > 0;
     return (
-      <p role="status" className="font-display-tight text-xl text-brand">
-        {t.rateThanks}
-      </p>
+      <div role="status" className="grid gap-3">
+        <p className="font-display-tight text-xl text-brand">{t.rateThanks}</p>
+        {happy && (
+          <>
+            <p className="text-fg-muted">{t.reviewAsk}</p>
+            <div className="flex flex-wrap gap-2">
+              {links.map((key, i) => (
+                <a
+                  key={key}
+                  href={reviewLinks![key]}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    "inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium transition-fast transition-colors",
+                    i === 0
+                      ? "bg-brand text-on-brand hover:bg-brand-hover"
+                      : "border border-border-strong bg-surface text-fg hover:border-brand",
+                  )}
+                >
+                  {t.reviewOn} {PLATFORM_NAMES[key]} <ArrowUpRight className="size-4" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     );
   }
 

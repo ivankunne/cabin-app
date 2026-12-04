@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CalendarDays, CheckCircle2, Info, MessageCircleQuestion, Package, Star, Wrench } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock, Info, MessageCircleQuestion, Package, ShoppingBag, Star, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -33,6 +33,8 @@ const ICONS: Record<NotificationType, React.ComponentType<{ className?: string }
   cleaner_note: Info,
   calendar_new_stays: CalendarDays,
   calendar_sync_failed: AlertTriangle,
+  guest_arrival: Clock,
+  extra_request: ShoppingBag,
 };
 
 const TONE = {

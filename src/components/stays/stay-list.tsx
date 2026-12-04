@@ -27,6 +27,8 @@ export type StayRow = {
   check_out: string;
   source: string;
   feedLabel: string | null;
+  arrival_eta?: string | null;
+  guest_count?: number | null;
 };
 
 const PHASE = {
@@ -95,6 +97,13 @@ function StayItem({
           />
           <p className="text-sm text-fg-muted">
             {stayRange(stay.check_in, stay.check_out)} · {n} {n === 1 ? "natt" : "netter"}
+            {stay.arrival_eta && (
+              <span className="font-medium text-fg">
+                {" "}
+                · kommer ca. {stay.arrival_eta}
+                {stay.guest_count ? ` (${stay.guest_count} ${stay.guest_count === 1 ? "gjest" : "gjester"})` : ""}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

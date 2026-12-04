@@ -24,6 +24,12 @@ export const guestGuideSchema = z.object({
     contentLanguage: z.string(),
     status: z.string(),
     updatedAt: z.string(),
+    propertyType: z.string().nullable().optional(),
+    latitude: z.number().nullable().optional(),
+    longitude: z.number().nullable().optional(),
+    reviewLinks: z
+      .object({ google: z.string().optional(), airbnb: z.string().optional(), booking: z.string().optional() })
+      .optional(),
     translation: z
       .object({ tagline: z.string().nullable(), welcomeMessage: z.string().nullable() })
       .nullable()
@@ -61,6 +67,19 @@ export const guestGuideSchema = z.object({
       translation: z.object({ title: z.string(), body: z.string() }).nullable().optional(),
     }),
   ),
+  /** Things guests can request: late checkout, firewood, linen … */
+  extras: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        description: z.string(),
+        price: z.string().nullable(),
+        translation: z.object({ title: z.string(), description: z.string() }).nullable().optional(),
+      }),
+    )
+    .optional()
+    .default([]),
   /** Present only on a stay link (one booking). */
   stay: z
     .object({
@@ -69,6 +88,22 @@ export const guestGuideSchema = z.object({
       checkOut: z.string(),
       active: z.boolean(),
       upcoming: z.boolean(),
+      arrivalTime: z.string().nullable().optional(),
+      guestCount: z.number().nullable().optional(),
+      /** The booking platform's calendar link, to suggest the right review site. */
+      feedUrl: z.string().nullable().optional(),
+      requests: z
+        .array(
+          z.object({
+            id: z.string(),
+            extraId: z.string().nullable(),
+            title: z.string(),
+            status: z.enum(["pending", "approved", "declined"]),
+            createdAt: z.string(),
+          }),
+        )
+        .optional()
+        .default([]),
     })
     .optional(),
 });
@@ -76,6 +111,13 @@ export const guestGuideSchema = z.object({
 export type GuestGuide = z.infer<typeof guestGuideSchema>;
 export type GuideItem = GuestGuide["items"][number];
 export type GuideStay = NonNullable<GuestGuide["stay"]>;
+export type GuideExtra = GuestGuide["extras"][number];
+
+/** An extra as the guest reads it: translated when available. */
+export function displayExtra(extra: GuideExtra, locale: string, contentLanguage: string) {
+  const t = locale !== contentLanguage ? extra.translation : null;
+  return t ? { title: t.title, description: t.description } : { title: extra.title, description: extra.description };
+}
 
 export function parseGuide(data: unknown): GuestGuide | null {
   if (data === null || data === undefined) return null;
@@ -104,7 +146,7 @@ export function isCompleteIn(guide: GuestGuide, locale: string): boolean {
   if (locale === p.contentLanguage) return true;
   if (p.tagline && !p.translation?.tagline) return false;
   if (p.welcomeMessage && !p.translation?.welcomeMessage) return false;
-  return guide.items.every((item) => item.translation);
+  return guide.items.every((item) => item.translation) && guide.extras.every((extra) => extra.translation);
 }
 
 /** The guest's language if complete, otherwise English if complete, otherwise the original. */

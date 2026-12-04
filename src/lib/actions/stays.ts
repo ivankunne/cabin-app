@@ -74,6 +74,26 @@ export async function setStayIgnored(stayId: string, ignored: boolean): Promise<
   return { ok: true };
 }
 
+const messageKind = z.enum(["before", "arrival", "departure"]);
+
+/** Remember that a guest message was sent, so "I dag" stops suggesting it. */
+export async function markMessageSent(stayId: string, kind: string, sent = true): Promise<ActionResult> {
+  await requireMembership();
+  const k = messageKind.safeParse(kind);
+  if (!uuid.safeParse(stayId).success || !k.success) return { ok: false, message: GENERIC_ERROR };
+  const supabase = await createClient();
+  const { data } = await supabase.from("stays").select("messages_sent").eq("id", stayId).maybeSingle();
+  if (!data) return { ok: false, message: GENERIC_ERROR };
+  const current = (data.messages_sent && typeof data.messages_sent === "object" ? data.messages_sent : {}) as Record<string, string>;
+  const next = { ...current };
+  if (sent) next[k.data] = new Date().toISOString();
+  else delete next[k.data];
+  const { error } = await supabase.from("stays").update({ messages_sent: next }).eq("id", stayId);
+  if (error) return { ok: false, message: GENERIC_ERROR };
+  refresh();
+  return { ok: true };
+}
+
 export async function deleteStay(stayId: string): Promise<ActionResult> {
   await requireMembership();
   if (!uuid.safeParse(stayId).success) return { ok: false, message: GENERIC_ERROR };

@@ -4,7 +4,7 @@ import { guideTags } from "@/lib/domain/guide";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { createClient } from "@/lib/supabase/server";
 import { deeplUsage, translationEnabled } from "./deepl";
-import { syncItemTranslations, syncPropertyTranslation } from "./service";
+import { syncExtraTranslations, syncItemTranslations, syncPropertyTranslation } from "./service";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -32,7 +32,13 @@ export async function translateGuide(
     .eq("id", propertyId)
     .maybeSingle();
   if (property) await syncPropertyTranslation(supabase, property);
-  return result;
+  const { data: extras } = await supabase
+    .from("extras")
+    .select("id, title, description, translations, source_hash")
+    .eq("property_id", propertyId)
+    .eq("active", true);
+  const extrasResult = await syncExtraTranslations(supabase, propertyId, extras ?? []);
+  return { translated: result.translated + extrasResult.translated, failed: result.failed || extrasResult.failed };
 }
 
 /** Whether automatic background translation may spend characters right now. */

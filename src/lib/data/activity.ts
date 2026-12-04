@@ -21,6 +21,9 @@ export type ActivityStay = {
   guest_name: string | null;
   check_in: string;
   check_out: string;
+  arrival_eta: string | null;
+  guest_count: number | null;
+  messages_sent: unknown;
 };
 
 /**
@@ -36,10 +39,10 @@ export const getOrgActivity = cache(async () => {
   const until = addDays(today, AHEAD_DAYS);
   const openSince = new Date(Date.now() - OPEN_WINDOW_DAYS * 86_400_000).toISOString();
 
-  const [stays, guestIssues, cleanerReports, unanswered] = await Promise.all([
+  const [stays, guestIssues, cleanerReports, unanswered, places, extraRequests] = await Promise.all([
     supabase
       .from("stays")
-      .select("id, property_id, token, guest_name, check_in, check_out")
+      .select("id, property_id, token, guest_name, check_in, check_out, arrival_eta, guest_count, messages_sent")
       .eq("organization_id", organizationId)
       .is("ignored_at", null)
       .gte("check_out", today)
@@ -73,8 +76,19 @@ export const getOrgActivity = cache(async () => {
       .gte("created_at", new Date(Date.now() - 14 * 86_400_000).toISOString())
       .order("created_at", { ascending: false })
       .limit(100),
+    supabase
+      .from("properties")
+      .select("id, name, slug, host_name, check_in_time, check_out_time, status")
+      .eq("organization_id", organizationId),
+    supabase
+      .from("extra_requests")
+      .select("id, property_id, extra_title, guest_name, contact, message, status, created_at, stays(guest_name, check_in, check_out)")
+      .eq("organization_id", organizationId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
-  for (const r of [stays, guestIssues, cleanerReports, unanswered]) if (r.error) throw r.error;
+  for (const r of [stays, guestIssues, cleanerReports, unanswered, places, extraRequests]) if (r.error) throw r.error;
 
   return {
     today,
@@ -82,6 +96,8 @@ export const getOrgActivity = cache(async () => {
     guestIssues: guestIssues.data!,
     cleanerReports: cleanerReports.data!,
     unanswered: unanswered.data!,
+    places: places.data!,
+    extraRequests: extraRequests.data!,
   };
 });
 
@@ -91,16 +107,24 @@ export type PlaceCounts = {
   upcomingStays: number;
   openCleaning: number;
   openGuest: number;
+  pendingExtras: number;
 };
 
-export const EMPTY_COUNTS: PlaceCounts = { arrivalsToday: 0, departuresToday: 0, upcomingStays: 0, openCleaning: 0, openGuest: 0 };
+export const EMPTY_COUNTS: PlaceCounts = {
+  arrivalsToday: 0,
+  departuresToday: 0,
+  upcomingStays: 0,
+  openCleaning: 0,
+  openGuest: 0,
+  pendingExtras: 0,
+};
 
 /** Per-place badge counts for navigation (missing places have nothing pending). */
 export async function getPlaceCounts(): Promise<Partial<Record<string, PlaceCounts>>> {
   const a = await getOrgActivity();
   const counts: Record<string, PlaceCounts> = {};
   const get = (id: string) =>
-    (counts[id] ??= { arrivalsToday: 0, departuresToday: 0, upcomingStays: 0, openCleaning: 0, openGuest: 0 });
+    (counts[id] ??= { ...EMPTY_COUNTS });
   for (const s of a.stays) {
     const c = get(s.property_id);
     if (s.check_in === a.today) c.arrivalsToday++;
@@ -110,5 +134,6 @@ export async function getPlaceCounts(): Promise<Partial<Record<string, PlaceCoun
   for (const r of a.cleanerReports) get(r.property_id).openCleaning++;
   for (const f of a.guestIssues) get(f.property_id).openGuest++;
   for (const q of a.unanswered) get(q.property_id).openGuest++;
+  for (const r of a.extraRequests) get(r.property_id).pendingExtras++;
   return counts;
 }

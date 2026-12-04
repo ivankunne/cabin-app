@@ -32,9 +32,21 @@ export type DetailsValues = {
   hostEmail: string;
   contentLanguage: "nb" | "en";
   propertyType: PropertyType | "";
+  reviewUrlGoogle: string;
+  reviewUrlAirbnb: string;
+  reviewUrlBooking: string;
 };
 
-export function DetailsForm({ propertyId, initial }: { propertyId: string; initial: DetailsValues }) {
+export function DetailsForm({
+  propertyId,
+  initial,
+  location,
+}: {
+  propertyId: string;
+  initial: DetailsValues;
+  /** Where we placed the property for weather and daylight, if found. */
+  location?: { latitude: number; longitude: number } | null;
+}) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [values, setValues] = useState(initial);
@@ -115,7 +127,17 @@ export function DetailsForm({ propertyId, initial }: { propertyId: string; initi
           <Field id={`${uid}-area`} label="Område" optional error={errors.area}>
             <Input {...text("area")} maxLength={120} placeholder="f.eks. Hemsedal" />
           </Field>
-          <Field id={`${uid}-address`} label="Adresse" optional error={errors.address}>
+          <Field
+            id={`${uid}-address`}
+            label="Adresse"
+            optional
+            error={errors.address}
+            hint={
+              location
+                ? "Funnet på kartet – gjestene får vær, farevarsler og dagslys for stedet."
+                : "Med adresse (eller område) får gjestene vær, farevarsler og dagslys for stedet."
+            }
+          >
             <Input {...text("address")} maxLength={300} autoComplete="street-address" />
           </Field>
         </div>
@@ -183,6 +205,30 @@ export function DetailsForm({ propertyId, initial }: { propertyId: string; initi
           </Field>
           <Field id={`${uid}-hostEmail`} label="E-post" optional error={errors.hostEmail}>
             <Input {...text("hostEmail")} type="email" maxLength={200} autoComplete="email" />
+          </Field>
+        </div>
+      </Section>
+
+      <Section
+        id="reviews"
+        title="Anmeldelser"
+        description="Gjester som gir oppholdet 4 eller 5 stjerner, får en knapp for å skrive en anmeldelse her. Lavere vurderinger går bare til deg."
+      >
+        <Field
+          id={`${uid}-reviewUrlGoogle`}
+          label="Google-anmeldelse"
+          optional
+          hint="I Google Bedriftsprofil: «Be om anmeldelser» → kopier lenken."
+          error={errors.reviewUrlGoogle}
+        >
+          <Input {...text("reviewUrlGoogle")} type="url" inputMode="url" maxLength={500} placeholder="https://g.page/r/…/review" />
+        </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id={`${uid}-reviewUrlAirbnb`} label="Airbnb-annonsen" optional error={errors.reviewUrlAirbnb}>
+            <Input {...text("reviewUrlAirbnb")} type="url" inputMode="url" maxLength={500} placeholder="https://www.airbnb.no/rooms/…" />
+          </Field>
+          <Field id={`${uid}-reviewUrlBooking`} label="Booking.com-siden" optional error={errors.reviewUrlBooking}>
+            <Input {...text("reviewUrlBooking")} type="url" inputMode="url" maxLength={500} placeholder="https://www.booking.com/hotel/no/…" />
           </Field>
         </div>
       </Section>

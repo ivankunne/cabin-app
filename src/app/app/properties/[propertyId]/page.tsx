@@ -12,7 +12,8 @@ import { getRecentActivity } from "@/lib/data/insights";
 import { getKnowledgeItems, getProperty, getPropertyReadiness } from "@/lib/data/properties";
 import { getStaysOverview, osloToday } from "@/lib/data/stays";
 import { stayDay } from "@/lib/domain/stays";
-import { hasTranslations } from "@/lib/data/translations";
+import { countExtras } from "@/lib/data/extras";
+import { hasPushDevice, hasTranslations } from "@/lib/data/translations";
 import { siteUrl } from "@/lib/env";
 import { timeAgo } from "@/lib/format";
 
@@ -26,13 +27,15 @@ export default function PropertyOverviewPage({ params }: PageProps<"/app/propert
 
 async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]">, "params">) {
   const { propertyId } = await params;
-  const [property, readiness, items, activity, bookings, translated] = await Promise.all([
+  const [property, readiness, items, activity, bookings, translated, pushOn, extrasCount] = await Promise.all([
     getProperty(propertyId),
     getPropertyReadiness(propertyId),
     getKnowledgeItems(propertyId),
     getRecentActivity(propertyId),
     getStaysOverview(propertyId),
     hasTranslations(propertyId),
+    hasPushDevice(),
+    countExtras(propertyId),
   ]);
   const today = osloToday();
   // On a changeover day the arriving guests matter most.
@@ -81,6 +84,20 @@ async function Overview({ params }: Pick<PageProps<"/app/properties/[propertyId]
           },
         ]
       : []),
+    {
+      key: "push",
+      label: "Få varsler på telefonen",
+      description: "Slå på push-varsler under Konto, så vet du det med en gang en gjest trenger deg.",
+      href: "/app/account",
+      done: pushOn,
+    },
+    {
+      key: "extras",
+      label: "Tilby tillegg som sen utsjekk eller ved",
+      description: "Gjestene ber om det i guiden, du godtar med ett trykk – og tjener litt ekstra.",
+      href: `${base}/extras`,
+      done: extrasCount > 0,
+    },
     {
       key: "share",
       label: "Send lenken til gjestene",

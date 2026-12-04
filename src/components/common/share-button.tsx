@@ -14,8 +14,15 @@ export function ShareButton({
   text,
   title,
   label = "Send",
+  onShared,
   ...props
-}: { text: string; title?: string; label?: string } & Omit<React.ComponentProps<typeof Button>, "onClick">) {
+}: {
+  text: string;
+  title?: string;
+  label?: string;
+  /** Called after the share sheet completed or the text was copied. */
+  onShared?: () => void;
+} & Omit<React.ComponentProps<typeof Button>, "onClick">) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -26,6 +33,7 @@ export function ShareButton({
         if (typeof navigator.share === "function") {
           try {
             await navigator.share({ title, text });
+            onShared?.();
             return;
           } catch (error) {
             if (error instanceof DOMException && error.name === "AbortError") return;
@@ -35,6 +43,7 @@ export function ShareButton({
           await navigator.clipboard.writeText(text);
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
+          onShared?.();
           toast.success("Meldingen er kopiert – lim den inn der du skriver til gjesten.");
         } catch {
           toast.error("Kunne ikke dele. Marker teksten og kopier manuelt.");

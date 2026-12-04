@@ -23,6 +23,7 @@ export function PlaceNav({ places }: { places: Place[] }) {
             place.badges.departuresToday +
             place.badges.openCleaning +
             place.badges.openGuest +
+            place.badges.pendingExtras +
             place.badges.suggestions >
           0;
         return (

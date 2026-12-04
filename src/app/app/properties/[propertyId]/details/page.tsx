@@ -45,7 +45,14 @@ async function Details({ params }: Pick<PageProps<"/app/properties/[propertyId]/
     hostEmail: property.host_email ?? "",
     contentLanguage: property.content_language === "en" ? "en" : "nb",
     propertyType: isPropertyType(property.property_type) ? property.property_type : "",
+    reviewUrlGoogle: property.review_url_google ?? "",
+    reviewUrlAirbnb: property.review_url_airbnb ?? "",
+    reviewUrlBooking: property.review_url_booking ?? "",
   };
+  const location =
+    property.latitude !== null && property.longitude !== null
+      ? { latitude: property.latitude, longitude: property.longitude }
+      : null;
 
   return (
     <div className="grid gap-12">
@@ -59,7 +66,7 @@ async function Details({ params }: Pick<PageProps<"/app/properties/[propertyId]/
           <PhotoManager organizationId={membership.organizationId} propertyId={property.id} photos={photos} />
         </div>
       </section>
-      <DetailsForm propertyId={property.id} initial={initial} />
+      <DetailsForm propertyId={property.id} initial={initial} location={location} />
       {membership.role !== "member" && (
         <div className="max-w-2xl md:ml-[calc(14rem+2.5rem)]">
           <DangerZone propertyId={property.id} propertyName={property.name} />

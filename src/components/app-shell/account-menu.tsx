@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,9 +11,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/actions/auth";
 import { requireMembership } from "@/lib/auth/dal";
+import { switchOrganization } from "@/lib/actions/team";
+import { listMyOrganizations } from "@/lib/data/team";
 
 export async function AccountMenu() {
-  const { user, organizationName } = await requireMembership();
+  const [{ user, organizationName }, organizations] = await Promise.all([requireMembership(), listMyOrganizations()]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -28,6 +30,22 @@ export async function AccountMenu() {
       <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
         <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {organizations.length > 1 && (
+          <>
+            <DropdownMenuLabel className="text-xs font-normal text-fg-subtle">Bytt vertskap</DropdownMenuLabel>
+            {organizations.map((org) => (
+              <form key={org.id} action={switchOrganization.bind(null, org.id)}>
+                <DropdownMenuItem asChild>
+                  <button type="submit" className="w-full" aria-current={org.active ? "true" : undefined}>
+                    {org.active ? <Check aria-hidden="true" /> : <span className="size-4" aria-hidden="true" />}
+                    <span className="truncate">{org.name}</span>
+                  </button>
+                </DropdownMenuItem>
+              </form>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem asChild>
           <Link href="/app/account">
             <UserRound aria-hidden="true" /> Konto og vertskap

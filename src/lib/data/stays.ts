@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type Stay = Pick<
   Tables<"stays">,
-  "id" | "token" | "guest_name" | "check_in" | "check_out" | "source" | "summary" | "notes" | "feed_id" | "ignored_at"
+  "id" | "token" | "guest_name" | "check_in" | "check_out" | "source" | "summary" | "notes" | "feed_id" | "ignored_at" | "arrival_eta" | "guest_count" | "messages_sent"
 >;
 export type CalendarFeed = Pick<Tables<"calendar_feeds">, "id" | "label" | "url" | "last_synced_at" | "last_error">;
 export type OperationReport = Pick<
@@ -27,7 +27,7 @@ export async function getStaysOverview(propertyId: string) {
   const [stays, feeds, reports] = await Promise.all([
     supabase
       .from("stays")
-      .select("id, token, guest_name, check_in, check_out, source, summary, notes, feed_id, ignored_at")
+      .select("id, token, guest_name, check_in, check_out, source, summary, notes, feed_id, ignored_at, arrival_eta, guest_count, messages_sent")
       .eq("property_id", propertyId)
       .gte("check_out", since)
       .order("check_in", { ascending: true })

@@ -5,6 +5,7 @@ import { AccountForm } from "@/components/account/account-form";
 import { DeleteAccount } from "@/components/account/delete-account";
 import { EmailAlertsToggle } from "@/components/account/email-alerts-toggle";
 import { EmailForm } from "@/components/account/email-form";
+import { PushToggle } from "@/components/account/push-toggle";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireMembership } from "@/lib/auth/dal";
@@ -38,6 +39,7 @@ async function Account() {
       </section>
       <section className="grid gap-3 rounded-lg border border-border bg-surface p-6">
         <h2 className="font-medium text-fg">Varsler</h2>
+        <PushToggle />
         <EmailAlertsToggle enabled={profile?.email_alerts ?? true} />
       </section>
       <section className="grid gap-4 rounded-lg border border-border bg-surface p-6">

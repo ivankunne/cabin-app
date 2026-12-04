@@ -9,6 +9,9 @@ import { SidebarContent } from "@/components/app-shell/sidebar";
 export const metadata: Metadata = {
   title: { default: "I dag", template: `%s · ${brand.name}` },
   robots: { index: false, follow: false },
+  // Host app only: installing it from a phone opens the host app, and enables push on iPhone.
+  manifest: "/app.webmanifest",
+  appleWebApp: { capable: true, title: "Hostwell", statusBarStyle: "default" },
 };
 
 export default function AppLayout({ children }: LayoutProps<"/app">) {

@@ -36,6 +36,7 @@ const guide: GuestGuide = {
     updatedAt: "2026-12-01T00:00:00Z",
   },
   photos: [],
+  extras: [],
   items: [
     item("key", "arrival", "Nøkkelboks", "Nøkkelboksen henger til venstre for inngangsdøra. Koden får dere på SMS."),
     item("park", "arrival", "Parkering", "Parker på gruslommen ved bommen, plass til to biler."),

@@ -2,6 +2,7 @@ import "server-only";
 import { emailDetails, emailImage, emailLayout, emailQuote, escapeHtml } from "@/lib/email/layout";
 import { emailEnabled, sendEmail } from "@/lib/email/resend";
 import { siteUrl } from "@/lib/env";
+import { pushToOrganization } from "@/lib/push/send";
 import { photoUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NOTIFICATION_META, type NotificationType } from "./types";
@@ -53,7 +54,16 @@ export async function notify(input: NotifyInput): Promise<void> {
     });
     if (error) throw error;
 
-    if (meta.urgent && emailEnabled()) await emailMembers(admin, input);
+    await Promise.all([
+      // Every notification reaches phones that turned push on; urgent ones are emailed too.
+      pushToOrganization(input.organizationId, {
+        title: input.title,
+        body: input.body,
+        url: input.link ?? "/app/notifications",
+        tag: input.type,
+      }),
+      meta.urgent && emailEnabled() ? emailMembers(admin, input) : null,
+    ]);
   } catch (error) {
     console.error("notify failed", error);
   }

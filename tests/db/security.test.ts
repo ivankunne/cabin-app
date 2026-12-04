@@ -515,3 +515,82 @@ describe("stays, cleaner links and notifications", () => {
     ).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("extras, team invites and push devices", () => {
+  it("shows only active extras in the guide, and keeps requests private to the host", async () => {
+    await db.query(
+      `insert into public.extras (property_id, title, description, price_text, active) values
+        ($1, 'Sen utsjekk', 'Til kl. 14', '300 kr', true),
+        ($1, 'Skjult tillegg', '', null, false)`,
+      [alicePropertyId],
+    );
+    const guide = await asAnon(db, async (tx) => {
+      const { rows } = await tx.query<{ g: { extras: { title: string }[] } }>(`select public.get_guest_guide('fjellro-abc12') as g`);
+      return rows[0].g;
+    });
+    expect(guide.extras.map((e) => e.title)).toEqual(["Sen utsjekk"]);
+
+    // Guests can't write requests directly — only through the server route.
+    await expect(
+      asAnon(db, (tx) =>
+        tx.query(`insert into public.extra_requests (property_id, extra_title) values ($1, 'Sen utsjekk')`, [alicePropertyId]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+
+    await db.query(`insert into public.extra_requests (property_id, extra_title, contact) values ($1, 'Sen utsjekk', '+47 99999999')`, [
+      alicePropertyId,
+    ]);
+    const bobSees = await asUser(db, bob.userId, async (tx) => {
+      const { rows } = await tx.query<{ n: number }>(`select count(*)::int as n from public.extra_requests`);
+      return rows[0].n;
+    });
+    expect(bobSees).toBe(0);
+    const aliceSees = await asUser(db, alice.userId, async (tx) => {
+      const { rows } = await tx.query<{ n: number }>(`select count(*)::int as n from public.extra_requests`);
+      return rows[0].n;
+    });
+    expect(aliceSees).toBe(1);
+  });
+
+  it("lets only owners and admins invite, and nobody read another organisation's invites", async () => {
+    await asUser(db, alice.userId, (tx) =>
+      tx.query(`insert into public.organization_invites (organization_id, email) values ($1, 'kari@example.com')`, [alice.orgId]),
+    );
+    const bobSees = await asUser(db, bob.userId, async (tx) => {
+      const { rows } = await tx.query<{ n: number }>(`select count(*)::int as n from public.organization_invites`);
+      return rows[0].n;
+    });
+    expect(bobSees).toBe(0);
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(`insert into public.organization_invites (organization_id, email) values ($1, 'x@example.com')`, [alice.orgId]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+    // Nobody can be invited as owner.
+    await expect(
+      db.query(`insert into public.organization_invites (organization_id, email, role) values ($1, 'y@example.com', 'owner')`, [
+        alice.orgId,
+      ]),
+    ).rejects.toThrow(/check/);
+  });
+
+  it("keeps push devices to their owner", async () => {
+    await asUser(db, alice.userId, (tx) =>
+      tx.query(`insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.example/a', 'k', 'a')`, [
+        alice.userId,
+      ]),
+    );
+    const bobSees = await asUser(db, bob.userId, async (tx) => {
+      const { rows } = await tx.query<{ n: number }>(`select count(*)::int as n from public.push_subscriptions`);
+      return rows[0].n;
+    });
+    expect(bobSees).toBe(0);
+    await expect(
+      asUser(db, bob.userId, (tx) =>
+        tx.query(`insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.example/b', 'k', 'a')`, [
+          alice.userId,
+        ]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+});

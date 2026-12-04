@@ -56,6 +56,13 @@ export default function PrivacyPage() {
             kalenderen – plattformene deler ikke gjestenes navn eller kontaktinformasjon.
           </li>
           <li>
+            <strong>Team:</strong> hvem som er med i vertskapet ditt, og invitasjoner du sender (e-postadresse og rolle).
+          </li>
+          <li>
+            <strong>Push-varsler:</strong> hvis du slår dem på, lagrer vi en teknisk adresse for enheten din, slik at
+            varslene kan leveres. Den slettes når du slår dem av.
+          </li>
+          <li>
             <strong>Varsler:</strong> hendelser vi varsler deg om i appen og på e-post (som problemer gjester melder om).
             Du kan slå av e-postvarsler under «Konto».
           </li>
@@ -80,6 +87,11 @@ export default function PrivacyPage() {
           <li>
             <strong>Problemer gjesten melder fra om,</strong> eventuelt med et bilde gjesten selv tar. Bildet skaleres
             ned i nettleseren før opplasting, noe som også fjerner posisjonsdata.
+          </li>
+          <li>
+            <strong>Ankomst og tillegg:</strong> omtrent når gjestene kommer og hvor mange de er, og tillegg de ber om
+            (som sen utsjekk). Ber en gjest om noe via den åpne guiden, oppgir de navn og telefon eller e-post, så verten
+            kan svare.
           </li>
           <li>
             <strong>Booking-lenker:</strong> lager verten en egen lenke for et opphold, vises navnet verten har lagt inn
@@ -145,6 +157,16 @@ export default function PrivacyPage() {
           <li>
             <strong>DeepL</strong> (Tyskland) – oversettelse av vertens guidetekst til andre språk. Gjestenes spørsmål
             sendes ikke til DeepL.
+          </li>
+          <li>
+            <strong>MET Norge</strong> (Meteorologisk institutt) – vær, farevarsler og dagslys i guiden. De får bare
+            stedets koordinater, aldri opplysninger om gjester eller verter.
+          </li>
+          <li>
+            <strong>Kartverket</strong> – finner stedets posisjon ut fra adressen verten skriver inn.
+          </li>
+          <li>
+            <strong>Apple, Google og Mozilla</strong> – leverer push-varsler til enhetene til verter som har slått dem på.
           </li>
           <li>
             <strong>Resend</strong> – utsending av e-post, som bekreftelser og tilbakestilling av passord.

@@ -38,20 +38,24 @@ export type Membership = {
 };
 
 /**
- * The host's active organisation. Users currently belong to exactly one
- * (created at sign-up); when teams arrive this will read an "active org"
- * preference instead of taking the first membership.
+ * The host's active organisation. Everyone gets their own at sign-up; with
+ * team invites they can belong to several, and the one they last chose
+ * (profiles.active_organization_id) is used — otherwise the first they joined.
  */
 export const requireMembership = cache(async (): Promise<Membership> => {
   const user = await requireUser();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("organization_members")
-    .select("organization_id, role, organizations(name)")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const [{ data: memberships, error }, { data: profile }] = await Promise.all([
+    supabase
+      .from("organization_members")
+      .select("organization_id, role, organizations(name)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
+    supabase.from("profiles").select("active_organization_id").eq("id", user.id).maybeSingle(),
+  ]);
+  // The organisation the host last chose, or the first one they joined.
+  const data =
+    memberships?.find((m) => m.organization_id === profile?.active_organization_id) ?? memberships?.[0] ?? null;
 
   if (error) throw error;
   // Valid session but no organisation: sign out properly, or the proxy would

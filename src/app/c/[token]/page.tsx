@@ -69,7 +69,15 @@ async function Cleaner({ params }: Pick<PageProps<"/c/[token]">, "params">) {
               <Day label="Gjestene reiser" iso={next.checkOut} today={today} />
               <ArrowRight className="size-5 text-fg-subtle" aria-hidden="true" />
               {next.nextCheckIn ? (
-                <Day label="Neste gjester kommer" iso={next.nextCheckIn} today={today} />
+                <div>
+                  <Day label="Neste gjester kommer" iso={next.nextCheckIn} today={today} />
+                  {next.nextArrivalTime && (
+                    <p className="text-sm text-fg-muted">
+                      ca. kl. {next.nextArrivalTime}
+                      {next.nextGuests ? ` · ${next.nextGuests} ${next.nextGuests === 1 ? "gjest" : "gjester"}` : ""}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <p className="text-fg-muted">Ingen ny booking ennå</p>
               )}

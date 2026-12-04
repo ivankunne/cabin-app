@@ -179,3 +179,54 @@ export function missingAnyTranslation(translations: ItemTranslations | undefined
     return !t || t.stale;
   });
 }
+
+type ExtraForTranslation = {
+  id: string;
+  title: string;
+  description: string;
+  translations: unknown;
+  source_hash: string | null;
+};
+
+/**
+ * Translate extras (late checkout, firewood …) into every guest language.
+ * Stored on the row with the hash of the text they were made from; only
+ * changed extras are sent to DeepL.
+ */
+export async function syncExtraTranslations(
+  supabase: Supabase,
+  propertyId: string,
+  extras: ExtraForTranslation[],
+): Promise<{ translated: number; failed: boolean }> {
+  if (!translationEnabled() || extras.length === 0) return { translated: 0, failed: false };
+  if ((await contentLanguage(supabase, propertyId)) !== "nb") return { translated: 0, failed: false };
+  const todo = extras.filter((e) => {
+    const hash = knowledgeSourceHash(e.title, e.description);
+    const t = (e.translations ?? {}) as Record<string, unknown>;
+    return e.source_hash !== hash || TRANSLATION_LOCALES.some((l) => !t[l]);
+  });
+  if (todo.length === 0) return { translated: 0, failed: false };
+  try {
+    const out: Record<string, Record<string, { title: string; description: string }>> = {};
+    for (const locale of TRANSLATION_LOCALES) {
+      const texts = await translateTexts(
+        todo.flatMap((e) => [e.title, e.description]),
+        { target: TRANSLATION_TARGETS[locale] },
+      );
+      todo.forEach((e, i) => {
+        (out[e.id] ??= {})[locale] = { title: texts[i * 2] || e.title, description: texts[i * 2 + 1] ?? "" };
+      });
+    }
+    for (const e of todo) {
+      const { error } = await supabase
+        .from("extras")
+        .update({ translations: out[e.id], source_hash: knowledgeSourceHash(e.title, e.description) })
+        .eq("id", e.id);
+      if (error) throw error;
+    }
+    return { translated: todo.length, failed: false };
+  } catch (error) {
+    console.error("extra translation failed", error);
+    return { translated: 0, failed: true };
+  }
+}
