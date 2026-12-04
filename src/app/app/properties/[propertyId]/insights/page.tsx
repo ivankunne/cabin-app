@@ -88,7 +88,7 @@ async function Insights({ params }: Pick<PageProps<"/app/properties/[propertyId]
           )}
 
           {data.openReports.length > 0 && (
-            <Section title="Gjestene savnet noe" description="Meldinger fra «Mangler noe her?» i guiden.">
+            <Section title="Gjestene meldte fra" description="Problemer og «Mangler noe her?» fra guiden. Marker som løst når det er ordnet.">
               <ReportList reports={data.openReports} />
             </Section>
           )}

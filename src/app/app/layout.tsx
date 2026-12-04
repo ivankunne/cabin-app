@@ -3,6 +3,7 @@ import Link from "next/link";
 import { brand } from "@/lib/brand";
 import { LogoMark } from "@/components/brand/logo";
 import { MobileNav } from "@/components/app-shell/mobile-nav";
+import { NotificationBell } from "@/components/app-shell/notification-bell";
 import { SidebarContent } from "@/components/app-shell/sidebar";
 
 export const metadata: Metadata = {
@@ -27,9 +28,12 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Link href="/app" aria-label="Oversikt" className="rounded-sm">
             <LogoMark />
           </Link>
-          <MobileNav>
-            <SidebarContent />
-          </MobileNav>
+          <div className="flex items-center gap-1">
+            <NotificationBell compact />
+            <MobileNav>
+              <SidebarContent />
+            </MobileNav>
+          </div>
         </header>
         <main id="main" className="mx-auto w-full max-w-(--container-app) px-(--space-gutter) py-8 lg:py-12">
           {children}

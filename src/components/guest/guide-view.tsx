@@ -14,6 +14,7 @@ import { ItemLink } from "./item-link";
 import { LanguageSwitch } from "./language-switch";
 import { MissingInfo } from "./missing-info";
 import { OfflineBanner, SavedOfflineNote } from "./offline-status";
+import { ReportIssue } from "./report-issue";
 import { RichText } from "./rich-text";
 import { StayRating } from "./stay-rating";
 import { TrackedItem } from "./tracked-item";
@@ -249,6 +250,8 @@ export function GuideView({
                 : "Your host is still filling in the guide. Please check back later."}
             </p>
           )}
+
+          <ReportIssue />
 
           {/* ─── Feedback ───────────────────────────────────────── */}
           <section aria-label={t.rateTitle} className="mt-16 rounded-xl bg-surface-sunken p-6 sm:p-8">

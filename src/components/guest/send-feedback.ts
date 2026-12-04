@@ -5,6 +5,7 @@ export type FeedbackPayload = {
   message?: string;
   context?: string;
   questionId?: string;
+  photoPath?: string;
 };
 
 export async function sendFeedback(slug: string, payload: FeedbackPayload): Promise<boolean> {

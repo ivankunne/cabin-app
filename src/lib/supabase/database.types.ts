@@ -8,14 +8,26 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 type Timestamps = { created_at: string };
 
+export type NotificationType =
+  | "guest_issue"
+  | "guest_missing_info"
+  | "guest_unanswered"
+  | "guest_low_rating"
+  | "cleaner_done"
+  | "cleaner_issue"
+  | "cleaner_restock"
+  | "cleaner_note"
+  | "calendar_new_stays"
+  | "calendar_sync_failed";
+
 export type Database = {
   __InternalSupabase: { PostgrestVersion: "13" };
   public: {
     Tables: {
       profiles: {
-        Row: { id: string; full_name: string | null; created_at: string; updated_at: string };
-        Insert: { id: string; full_name?: string | null; created_at?: string; updated_at?: string };
-        Update: { id?: string; full_name?: string | null; created_at?: string; updated_at?: string };
+        Row: { id: string; full_name: string | null; email_alerts: boolean; created_at: string; updated_at: string };
+        Insert: { id: string; full_name?: string | null; email_alerts?: boolean; created_at?: string; updated_at?: string };
+        Update: { id?: string; full_name?: string | null; email_alerts?: boolean; created_at?: string; updated_at?: string };
         Relationships: [];
       };
       organizations: {
@@ -73,6 +85,9 @@ export type Database = {
           host_phone: string | null;
           host_email: string | null;
           content_language: string;
+          property_type: string | null;
+          cleaner_token: string | null;
+          cleaner_enabled: boolean;
           status: Database["public"]["Enums"]["property_status"];
           published_at: string | null;
           created_by: string | null;
@@ -99,6 +114,9 @@ export type Database = {
           host_phone?: string | null;
           host_email?: string | null;
           content_language?: string;
+          property_type?: string | null;
+          cleaner_token?: string | null;
+          cleaner_enabled?: boolean;
           status?: Database["public"]["Enums"]["property_status"];
           published_at?: string | null;
           created_by?: string | null;
@@ -133,6 +151,7 @@ export type Database = {
           position: number;
           search: unknown;
           question_aliases: string[];
+          stay_only: boolean;
           image_path: string | null;
           image_alt: string | null;
           image_width: number | null;
@@ -159,6 +178,7 @@ export type Database = {
           is_featured?: boolean;
           position?: number;
           question_aliases?: string[];
+          stay_only?: boolean;
           image_path?: string | null;
           image_alt?: string | null;
           image_width?: number | null;
@@ -264,6 +284,7 @@ export type Database = {
           context: string | null;
           question_id: string | null;
           client_hash: string | null;
+          photo_path: string | null;
           resolved_at: string | null;
           created_at: string;
         };
@@ -278,6 +299,7 @@ export type Database = {
           context?: string | null;
           question_id?: string | null;
           client_hash?: string | null;
+          photo_path?: string | null;
           resolved_at?: string | null;
           created_at?: string;
         };
@@ -303,6 +325,122 @@ export type Database = {
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["guest_events"]["Insert"]>;
+        Relationships: [];
+      };
+      calendar_feeds: {
+        Row: {
+          id: string;
+          property_id: string;
+          organization_id: string;
+          label: string;
+          url: string;
+          last_synced_at: string | null;
+          last_error: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          property_id: string;
+          organization_id?: string;
+          label: string;
+          url: string;
+          last_synced_at?: string | null;
+          last_error?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["calendar_feeds"]["Insert"]>;
+        Relationships: [];
+      };
+      stays: {
+        Row: {
+          id: string;
+          property_id: string;
+          organization_id: string;
+          token: string;
+          guest_name: string | null;
+          check_in: string;
+          check_out: string;
+          source: "manual" | "ical";
+          feed_id: string | null;
+          external_uid: string | null;
+          summary: string | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          property_id: string;
+          organization_id?: string;
+          token?: string;
+          guest_name?: string | null;
+          check_in: string;
+          check_out: string;
+          source?: "manual" | "ical";
+          feed_id?: string | null;
+          external_uid?: string | null;
+          summary?: string | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["stays"]["Insert"]>;
+        Relationships: [];
+      };
+      operation_reports: {
+        Row: {
+          id: string;
+          property_id: string;
+          organization_id: string;
+          kind: "done" | "issue" | "restock" | "note";
+          message: string | null;
+          photo_path: string | null;
+          reporter_name: string | null;
+          client_hash: string | null;
+          resolved_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          property_id: string;
+          organization_id?: string;
+          kind: "done" | "issue" | "restock" | "note";
+          message?: string | null;
+          photo_path?: string | null;
+          reporter_name?: string | null;
+          client_hash?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["operation_reports"]["Insert"]>;
+        Relationships: [];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          organization_id: string;
+          property_id: string | null;
+          type: NotificationType;
+          title: string;
+          body: string | null;
+          link: string | null;
+          urgent: boolean;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          property_id?: string | null;
+          type: NotificationType;
+          title: string;
+          body?: string | null;
+          link?: string | null;
+          urgent?: boolean;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["notifications"]["Insert"]>;
         Relationships: [];
       };
       host_feedback: {
@@ -381,6 +519,8 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      get_stay_guide: { Args: { p_token: string; p_locale?: string | null }; Returns: Json };
+      get_cleaner_view: { Args: { p_token: string }; Returns: Json };
       get_guest_guide: { Args: { p_slug: string; p_preview?: boolean; p_locale?: string | null }; Returns: Json };
       is_org_member: { Args: { org: string }; Returns: boolean };
     };

@@ -4,6 +4,7 @@ import { askRequestSchema, type AskResponse } from "@/lib/assistant/schema";
 import { getPublishedGuide } from "@/lib/data/guide";
 import { parseGuide, type GuestGuide } from "@/lib/domain/guide";
 import { clientHash, jsonError, minutesAgo } from "@/lib/guest/server";
+import { notify } from "@/lib/notifications/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -84,6 +85,26 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
       latency_ms: Date.now() - startedAt,
     });
     if (error && error.code !== "23505") console.error("guest question log failed", error);
+
+    if (result.status === "unknown") {
+      const { data: property } = await admin
+        .from("properties")
+        .select("organization_id")
+        .eq("id", guide.property.id)
+        .maybeSingle();
+      if (property) {
+        await notify({
+          organizationId: property.organization_id,
+          propertyId: guide.property.id,
+          type: "guest_unanswered",
+          title: "Guiden manglet svar på et spørsmål",
+          body: question,
+          link: `/app/properties/${guide.property.id}/insights`,
+          // One heads-up at a time; the rest collect under Innsikt.
+          dedupeHours: 6,
+        });
+      }
+    }
   }
 
   return Response.json(result, { headers: { "Cache-Control": "no-store" } });

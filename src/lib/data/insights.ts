@@ -60,7 +60,7 @@ export const getInsights = cache(async (propertyId: string) => {
       .limit(ROW_LIMIT),
     supabase
       .from("guest_feedback")
-      .select("id, kind, rating, message, context, created_at, resolved_at")
+      .select("id, kind, rating, message, context, photo_path, created_at, resolved_at")
       .eq("property_id", propertyId)
       .gte("created_at", from)
       .order("created_at", { ascending: false })

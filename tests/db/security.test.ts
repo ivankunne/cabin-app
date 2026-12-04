@@ -382,3 +382,114 @@ describe("host feedback", () => {
     ).rejects.toThrow(/row-level security/);
   });
 });
+
+describe("stays, cleaner links and notifications", () => {
+  async function seedStay(checkIn: string, checkOut: string) {
+    const { rows } = await db.query<{ token: string; id: string }>(
+      `insert into public.stays (property_id, guest_name, check_in, check_out) values ($1, 'Familien Hansen', $2, $3) returning token, id`,
+      [alicePropertyId, checkIn, checkOut],
+    );
+    return rows[0];
+  }
+  const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" });
+  const addDays = (iso: string, n: number) => {
+    const d = new Date(`${iso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+
+  it("keeps stay-only knowledge out of the public guide, and shows it on a stay link only during the stay", async () => {
+    await db.query(
+      `insert into public.knowledge_items (property_id, organization_id, category, title, body, status, stay_only)
+       values ($1, $2, 'arrival', 'Dørkode', '4711', 'published', true)`,
+      [alicePropertyId, alice.orgId],
+    );
+    const publicGuide = await asAnon(db, async (tx) => {
+      const { rows } = await tx.query<{ g: { items: { title: string }[] } }>(`select public.get_guest_guide('fjellro-abc12') as g`);
+      return rows[0].g;
+    });
+    expect(JSON.stringify(publicGuide)).not.toContain("4711");
+
+    const current = await seedStay(addDays(today(), -1), addDays(today(), 2));
+    const future = await seedStay(addDays(today(), 10), addDays(today(), 12));
+    const stayGuide = async (token: string) =>
+      asAnon(db, async (tx) => {
+        const { rows } = await tx.query<{ g: { stay: { active: boolean; guestName: string }; items: { title: string }[] } }>(
+          `select public.get_stay_guide($1) as g`,
+          [token],
+        );
+        return rows[0].g;
+      });
+
+    const now = await stayGuide(current.token);
+    expect(now.stay).toMatchObject({ active: true, guestName: "Familien Hansen" });
+    expect(now.items.map((i) => i.title)).toContain("Dørkode");
+
+    const later = await stayGuide(future.token);
+    expect(later.stay.active).toBe(false);
+    expect(JSON.stringify(later)).not.toContain("4711");
+
+    expect(await stayGuide("0".repeat(32))).toBeNull();
+  });
+
+  it("only allows booked-guest-only flags on guest-visible content", async () => {
+    await expect(
+      db.query(
+        `insert into public.knowledge_items (property_id, organization_id, category, title, visibility, stay_only)
+         values ($1, $2, 'home', 'x', 'private', true)`,
+        [alicePropertyId, alice.orgId],
+      ),
+    ).rejects.toThrow(/stay_only_is_guest_content/);
+  });
+
+  it("shows cleaners notes and changeover dates — never guest names — and only when enabled", async () => {
+    const token = "a".repeat(32);
+    await db.query(`update public.properties set cleaner_token = $2, cleaner_enabled = false where id = $1`, [alicePropertyId, token]);
+    const view = async () =>
+      asAnon(db, async (tx) => {
+        const { rows } = await tx.query<{ v: unknown }>(`select public.get_cleaner_view($1) as v`, [token]);
+        return rows[0].v as { notes: { title: string }[]; changeovers: unknown[] } | null;
+      });
+    expect(await view()).toBeNull();
+
+    await db.query(`update public.properties set cleaner_enabled = true where id = $1`, [alicePropertyId]);
+    const enabled = await view();
+    expect(enabled!.notes.map((n) => n.title)).toContain("Vaskebyrå");
+    expect(enabled!.changeovers.length).toBeGreaterThan(0);
+    expect(JSON.stringify(enabled)).not.toContain("Hansen");
+    expect(JSON.stringify(enabled)).not.toContain("Badstue");
+  });
+
+  it("isolates stays, feeds, reports and notifications per organisation", async () => {
+    await db.query(
+      `insert into public.notifications (organization_id, property_id, type, title) values ($1, $2, 'guest_issue', 'Varmtvann')`,
+      [alice.orgId, alicePropertyId],
+    );
+    await db.query(
+      `insert into public.operation_reports (property_id, kind, message) values ($1, 'issue', 'Lekker kran')`,
+      [alicePropertyId],
+    );
+    const bobSees = await asUser(db, bob.userId, async (tx) => {
+      const counts = await Promise.all(
+        ["stays", "calendar_feeds", "operation_reports", "notifications"].map(async (t) => {
+          const { rows } = await tx.query<{ n: number }>(`select count(*)::int as n from public.${t}`);
+          return rows[0].n;
+        }),
+      );
+      return counts;
+    });
+    expect(bobSees).toEqual([0, 0, 0, 0]);
+
+    const aliceCanMarkRead = await asUser(db, alice.userId, async (tx) => {
+      const r = await tx.query(`update public.notifications set read_at = now() where organization_id = $1 returning id`, [alice.orgId]);
+      return r.rows.length;
+    });
+    expect(aliceCanMarkRead).toBe(1);
+
+    await expect(
+      asUser(db, alice.userId, (tx) =>
+        tx.query(`insert into public.notifications (organization_id, type, title) values ($1, 'guest_issue', 'Spoof')`, [alice.orgId]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+});

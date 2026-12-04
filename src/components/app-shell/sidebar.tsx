@@ -4,6 +4,7 @@ import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountMenu } from "./account-menu";
 import { FeedbackButton } from "./feedback-button";
+import { NotificationBell } from "./notification-bell";
 import { NavLink } from "./nav-link";
 import { SidebarProperties } from "./sidebar-properties";
 
@@ -18,6 +19,7 @@ export function SidebarContent() {
           <NavLink href="/app" exact>
             Oversikt
           </NavLink>
+          <NotificationBell />
         </div>
         <div>
           <p className="eyebrow mb-2 px-2.5">Steder</p>
