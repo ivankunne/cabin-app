@@ -81,3 +81,15 @@ describe("relevantBookings", () => {
     expect(kept).toEqual(["now", "left-yesterday", "soon"]);
   });
 });
+
+describe("detectPlatform", () => {
+  it("recognises the platform from the link", async () => {
+    const { detectPlatform } = await import("./platforms");
+    expect(detectPlatform("https://www.airbnb.no/calendar/ical/1.ics?s=x")).toBe("airbnb");
+    expect(detectPlatform("https://admin.booking.com/hotel/hoteladmin/ical.html?t=x")).toBe("booking");
+    expect(detectPlatform("https://www.vrbo.com/icalendar/abc.ics")).toBe("vrbo");
+    expect(detectPlatform("https://calendar.google.com/calendar/ical/x/basic.ics")).toBe("google");
+    expect(detectPlatform("https://app.smoobu.com/ical/1.ics")).toBe("other");
+    expect(detectPlatform("not a link")).toBeNull();
+  });
+});
