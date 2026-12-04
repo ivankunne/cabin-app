@@ -17,6 +17,8 @@ type Turn = {
   status?: AskResponse["status"];
   sourceIds?: string[];
   partial?: boolean;
+  /** Language of the answer, when it differs from the page. */
+  lang?: string;
   error?: "rate" | "down";
   reported?: boolean;
   /** Answered on the device because the network was unavailable. */
@@ -70,7 +72,13 @@ export function Assistant({
         return;
       }
       const result = (await res.json()) as AskResponse;
-      updateTurn(id, { answer: result.answer, status: result.status, sourceIds: result.sourceIds, partial: result.partial });
+      updateTurn(id, {
+        answer: result.answer,
+        status: result.status,
+        sourceIds: result.sourceIds,
+        partial: result.partial,
+        lang: result.locale,
+      });
     } catch {
       // No network (e.g. poor coverage at the cabin): answer on the device
       // from the saved guide. Same engine, same data, just not logged.
@@ -178,7 +186,9 @@ export function Assistant({
                         </div>
                       ) : answer ? (
                         <div className="rounded-2xl rounded-bl-sm border border-border-subtle bg-surface px-4 py-3">
-                          <p className="text-md whitespace-pre-line text-fg">{answer}</p>
+                          <p lang={turn.lang} className="text-md whitespace-pre-line text-fg">
+                            {answer}
+                          </p>
                           {turn.offline && (
                             <p className="mt-2 flex items-center gap-1.5 text-xs text-fg-subtle">
                               <WifiOff className="size-3" aria-hidden="true" /> {t.offlineAnswer}

@@ -16,6 +16,8 @@ export type AskResponse = {
   sourceIds: string[];
   /** Only the relevant lines of the source entry were returned. */
   partial?: boolean;
+  /** Language of the answer (follows the question, not necessarily the page). */
+  locale?: (typeof GUEST_LOCALES)[number];
 };
 
 export const rateRequestSchema = z.object({

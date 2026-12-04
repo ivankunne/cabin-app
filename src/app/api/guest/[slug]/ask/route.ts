@@ -1,8 +1,10 @@
 import { answerFromGuide } from "@/lib/assistant/engine";
+import { detectQuestionLocale } from "@/lib/assistant/language";
 import { answerWithLlm, llmEnabled } from "@/lib/assistant/llm";
 import { askRequestSchema, type AskResponse } from "@/lib/assistant/schema";
 import { getPublishedGuide, getStayGuide } from "@/lib/data/guide";
 import { parseGuide, type GuestGuide } from "@/lib/domain/guide";
+import type { GuestLocale } from "@/lib/i18n/guest-locale";
 import { clientHash, jsonError, minutesAgo } from "@/lib/guest/server";
 import { notify } from "@/lib/notifications/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -20,7 +22,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
   const { slug } = await params;
   const parsed = askRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(400, "invalid_request");
-  const { id, sessionId, question, locale, preview, stayToken } = parsed.data;
+  const { id, sessionId, question, preview, stayToken } = parsed.data;
+  // Answer in the language the guest wrote in, even if the page is open in
+  // another one (e.g. an English question on the Norwegian guide).
+  const locale: GuestLocale = detectQuestionLocale(question) ?? parsed.data.locale;
 
   let guide: GuestGuide | null;
   if (preview) {
@@ -111,5 +116,5 @@ export async function POST(request: Request, { params }: RouteContext<"/api/gues
     }
   }
 
-  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...result, locale } satisfies AskResponse, { headers: { "Cache-Control": "no-store" } });
 }
