@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { requireMembership } from "@/lib/auth/dal";
 import { brand } from "@/lib/brand";
+import { feedbackEmail } from "@/lib/email/feedback-email";
 import { sendEmail } from "@/lib/email/resend";
+import { siteUrl } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/validation/common";
 
@@ -32,12 +34,14 @@ export async function sendHostFeedback(_prev: ActionResult | null, formData: For
   }
 
   try {
-    await sendEmail({
-      to: brand.contactEmail,
-      subject: `Tilbakemelding fra ${organizationName || user.email}`,
-      text: `${parsed.data.message}\n\n— ${user.email}\nSide: ${parsed.data.page ?? "ukjent"}`,
-      replyTo: user.email ?? undefined,
+    const email = feedbackEmail({
+      siteUrl: siteUrl(),
+      message: parsed.data.message,
+      fromName: organizationName || user.email || "en vert",
+      fromEmail: user.email,
+      page: parsed.data.page ?? null,
     });
+    await sendEmail({ to: brand.contactEmail, ...email, replyTo: user.email ?? undefined });
   } catch (mailError) {
     // Stored in the database either way; email is a convenience.
     console.error("host feedback email failed", mailError);

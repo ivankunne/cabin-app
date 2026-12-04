@@ -9,7 +9,7 @@ export function emailEnabled(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 }
 
-export async function sendEmail(input: { to: string; subject: string; text: string; replyTo?: string }) {
+export async function sendEmail(input: { to: string; subject: string; text: string; html?: string; replyTo?: string }) {
   if (!emailEnabled()) return { sent: false as const };
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -19,6 +19,7 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
       to: [input.to],
       subject: input.subject,
       text: input.text,
+      ...(input.html && { html: input.html }),
       ...(input.replyTo && { reply_to: input.replyTo }),
     }),
     signal: AbortSignal.timeout(10_000),
